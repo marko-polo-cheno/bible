@@ -7,7 +7,7 @@ four fields the search app cares about. This collapses them to
 ``(lang_id, item_id)`` — the same key ``elibrary.parse_item_key`` already uses —
 so the API never opens a CSV and never sniffs an encoding at runtime.
 
-    python _catalog/build_catalog.py [--csv-dir ~/Downloads/CSV]
+    python _catalog/build_catalog.py [--xlsx-dir ~/Downloads] [--csv-dir ~/Downloads/CSV]
 
 Re-run whenever the CMS re-exports. Nothing else in the pipeline changes.
 """
@@ -19,14 +19,23 @@ import json
 import os
 import re
 import sys
+import xml.etree.ElementTree as ET
+import zipfile
 from collections import Counter
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Dict, Iterator, Optional, Tuple
 
 csv.field_size_limit(10 ** 9)
 
 REPO = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO / "backend" / "catalog"
+
+# (filename, bucket). Both languages share one sheet; LangID is per row. Read
+# first, so these win over the CSVs for any key both carry.
+XLSX_SOURCES = [
+    ("Publication.xlsx", "publication"),
+    ("Media.xlsx",       "media"),
+]
 
 # (filename, encoding, lang_id, bucket). The encodings really do differ per
 # file — two are UTF-16, two are UTF-8-with-BOM.
@@ -36,6 +45,9 @@ SOURCES = [
     ("Media-EN.csv",       "utf-16",    1, "media"),
     ("Media-ZH.csv",       "utf-8-sig", 2, "media"),
 ]
+
+_XL_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+_XL_COL_RE = re.compile(r"[A-Z]+")
 
 # The top level is the *medium* — one bucket per kind of thing, so every audio
 # container is one Audio and every text format is one Document. Under it sits
@@ -231,10 +243,127 @@ def _build_tree(rows) -> list:
     return tree
 
 
-def build(csv_dir: Path) -> int:
+def _xlsx_first_sheet(zf: zipfile.ZipFile) -> str:
+    rel_ns = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+    wb = ET.fromstring(zf.read("xl/workbook.xml"))
+    rid = wb.find(f"{_XL_NS}sheets/{_XL_NS}sheet").get(f"{rel_ns}id")
+    rels = ET.fromstring(zf.read("xl/_rels/workbook.xml.rels"))
+    for rel in rels:
+        if rel.get("Id") == rid:
+            target = rel.get("Target").lstrip("/")
+            return target if target.startswith("xl/") else f"xl/{target}"
+    raise ValueError("workbook has no first sheet")
+
+
+def _xlsx_shared_strings(zf: zipfile.ZipFile) -> list:
+    if "xl/sharedStrings.xml" not in zf.namelist():
+        return []
+    out = []
+    with zf.open("xl/sharedStrings.xml") as f:
+        for _, el in ET.iterparse(f):
+            if el.tag == f"{_XL_NS}si":
+                out.append("".join(t.text or "" for t in el.iter(f"{_XL_NS}t")))
+                el.clear()
+    return out
+
+
+def _xlsx_col(ref: str) -> int:
+    n = 0
+    for c in _XL_COL_RE.match(ref).group(0):
+        n = n * 26 + ord(c) - 64
+    return n - 1
+
+
+def _cell_text(cell: ET.Element, shared: list) -> str:
+    kind = cell.get("t")
+    if kind == "inlineStr":
+        return "".join(t.text or "" for t in cell.iter(f"{_XL_NS}t"))
+    v = cell.find(f"{_XL_NS}v")
+    if v is None or v.text is None:
+        return ""
+    return shared[int(v.text)] if kind == "s" else v.text
+
+
+def _read_xlsx(path: Path) -> Iterator[Dict[str, str]]:
+    """Rows of the first sheet as dicts keyed by the header row. Stdlib only."""
+    with zipfile.ZipFile(path) as zf:
+        shared = _xlsx_shared_strings(zf)
+        header: Optional[list] = None
+        with zf.open(_xlsx_first_sheet(zf)) as f:
+            for _, el in ET.iterparse(f):
+                if el.tag != f"{_XL_NS}row":
+                    continue
+                vals = {_xlsx_col(c.get("r")): _cell_text(c, shared)
+                        for c in el.iter(f"{_XL_NS}c")}
+                el.clear()
+                if not vals:
+                    continue
+                if header is None:
+                    header = [vals.get(i, "").strip() for i in range(max(vals) + 1)]
+                    continue
+                yield {h: vals.get(i, "") for i, h in enumerate(header) if h}
+
+
+def _int_cell(value: Optional[str]) -> int:
+    """Excel stores every number as a float string ("62213.0")."""
+    return int(float((value or "").strip()))
+
+
+def _ingest(rows, bucket: str, by_lang: Dict[int, Dict[int, dict]], stats: Counter,
+            lang_id: Optional[int] = None) -> Tuple[int, int]:
+    """Add rows to ``by_lang``; the first source to claim a key keeps it."""
+    seen = kept = 0
+    for row in rows:
+        seen += 1
+        try:
+            item_id = _int_cell(row.get("ItemID"))
+            lid = lang_id if lang_id is not None else _int_cell(row.get("LangID"))
+        except ValueError:
+            stats["bad_item_id"] += 1
+            continue
+        if lid not in by_lang:
+            stats["other_lang_id"] += 1
+            continue
+        file_type = _resolve(row)
+        if file_type is None:
+            stats["unresolved_subtype"] += 1
+            continue
+        if item_id in by_lang[lid]:
+            stats["duplicate_item_id"] += 1
+            continue
+        by_lang[lid][item_id] = {
+            "item_id": item_id,
+            "lang_id": lid,
+            "file_type": file_type,          # medium, for the badge
+            "file_path": _path(file_type, row),  # medium[/granular type]
+            "formats": _formats(row),
+            "video_host": _video_host(row),
+            "sub_type": (row.get("ItemSubType") or "").strip(),
+            "content_type": (row.get("ContentType") or "").strip(),
+            "bucket": bucket,
+        }
+        kept += 1
+    return seen, kept
+
+
+def build(csv_dir: Path, xlsx_dir: Optional[Path] = None) -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     by_lang: Dict[int, Dict[int, dict]] = {1: {}, 2: {}}
     stats: Counter = Counter()
+
+    for name, bucket in XLSX_SOURCES if xlsx_dir is not None else []:
+        path = xlsx_dir / name
+        if not path.is_file():
+            print(f"  ! missing {path}", file=sys.stderr)
+            stats["missing_files"] += 1
+            continue
+        try:
+            rows, kept = _ingest(_read_xlsx(path), bucket, by_lang, stats)
+        except (zipfile.BadZipFile, ET.ParseError, KeyError, ValueError) as e:
+            print(f"  ! unreadable {path}: {e}", file=sys.stderr)
+            stats["unreadable_files"] += 1
+            continue
+        print(f"  {name:20s} {rows:6d} rows -> {kept:6d} kept")
 
     for name, enc, lang_id, bucket in SOURCES:
         path = csv_dir / name
@@ -242,34 +371,8 @@ def build(csv_dir: Path) -> int:
             print(f"  ! missing {path}", file=sys.stderr)
             stats["missing_files"] += 1
             continue
-        rows = kept = 0
         with path.open(encoding=enc, newline="", errors="replace") as f:
-            for row in csv.DictReader(f):
-                rows += 1
-                try:
-                    item_id = int((row.get("ItemID") or "").strip())
-                except ValueError:
-                    stats["bad_item_id"] += 1
-                    continue
-                file_type = _resolve(row)
-                if file_type is None:
-                    stats["unresolved_subtype"] += 1
-                    continue
-                if item_id in by_lang[lang_id]:
-                    stats["duplicate_item_id"] += 1
-                    continue
-                by_lang[lang_id][item_id] = {
-                    "item_id": item_id,
-                    "lang_id": lang_id,
-                    "file_type": file_type,          # medium, for the badge
-                    "file_path": _path(file_type, row),  # medium[/granular type]
-                    "formats": _formats(row),
-                    "video_host": _video_host(row),
-                    "sub_type": (row.get("ItemSubType") or "").strip(),
-                    "content_type": (row.get("ContentType") or "").strip(),
-                    "bucket": bucket,
-                }
-                kept += 1
+            rows, kept = _ingest(csv.DictReader(f), bucket, by_lang, stats, lang_id=lang_id)
         print(f"  {name:20s} {rows:6d} rows -> {kept:6d} kept")
 
     total = 0
@@ -313,10 +416,13 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--csv-dir", default=os.environ.get("CATALOG_CSV_DIR", "~/Downloads/CSV"),
                     help="directory holding the four CMS exports")
+    ap.add_argument("--xlsx-dir", default=os.environ.get("CATALOG_XLSX_DIR", "~/Downloads"),
+                    help="directory holding Publication.xlsx and Media.xlsx")
     args = ap.parse_args()
     csv_dir = Path(args.csv_dir).expanduser()
-    print(f"Reading CMS exports from {csv_dir}")
-    build(csv_dir)
+    xlsx_dir = Path(args.xlsx_dir).expanduser()
+    print(f"Reading CMS exports from {xlsx_dir} (xlsx) then {csv_dir} (csv)")
+    build(csv_dir, xlsx_dir)
 
 
 if __name__ == "__main__":

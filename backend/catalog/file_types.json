@@ -95,13 +95,13 @@
         "children": []
       },
       {
-        "name": "Choir",
-        "value": "/Video/Choir",
+        "name": "Sacrament",
+        "value": "/Video/Sacrament",
         "children": []
       },
       {
-        "name": "Sacrament",
-        "value": "/Video/Sacrament",
+        "name": "Choir",
+        "value": "/Video/Choir",
         "children": []
       },
       {
