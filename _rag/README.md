@@ -64,7 +64,7 @@ Chunking is language-aware so chunks stay within BGE-M3’s 512-token encode lim
 
 The two are sized to carry comparable *information*, not comparable character counts: roughly 1 English word ≈ 1.3–1.5 Chinese characters, so 300 words ≈ 400 zh chars. Both land under BGE-M3's 512-token encode limit (en ~390 tokens, zh ~280–400). Shrinking the zh window much further inflates the index without adding recall — 200 chars yields 462k chunks (1.89 GB), while holding only ~50% of an English chunk's content.
 
-At 400 zh chars the built index is **315,859 chunks / 1.29 GB** of vectors over 24,872 items.
+At 400 zh chars the built index is **289,497 chunks / 1.19 GB** of vectors over 24,872 items (315,859 before 58 Word pages saved in UTF-16 were re-read on 3 Dec 2026: their page code had been indexed instead of their text).
 
 Override via env before `rag index`:
 
