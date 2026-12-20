@@ -29,6 +29,43 @@ function queue() {
   return createQueue('fake', { changed() {}, idle() {}, failed: assert.fail });
 }
 
+test('the translation request includes all ten TJC beliefs and church vocabulary', async (t) => {
+  let prompt;
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    prompt = JSON.parse(options.body).messages[0].content;
+    return ok({ zh: '你好', fr: 'Bonjour' });
+  });
+  const q = queue();
+  q.add('Hello', () => true);
+  t.mock.timers.tick(150);
+  await new Promise((resolve) => setImmediate(resolve));
+  const terms = [
+    'Ten Basic Beliefs | 十大信条 | dix croyances fondamentales',
+    'Jesus Christ | 耶稣基督 | Jésus-Christ',
+    'one true God | 独一的真神 | Dieu unique et véritable',
+    'Holy Bible | 圣经 | Sainte Bible',
+    'True Jesus Church or TJC | 真耶稣教会 | Véritable Jésus Église',
+    'water baptism | 水浸 | baptême d’eau',
+    'Holy Spirit | 圣灵 | Saint-Esprit',
+    'footwashing (sacrament) | 洗脚礼 | lavement des pieds',
+    'Holy Communion | 圣餐 | Sainte Cène',
+    'Sabbath | 安息日 | sabbat',
+    'salvation | 救恩 | salut',
+    'Second Coming of the Lord | 主再来 | seconde venue du Seigneur',
+    'spiritual convocation | 灵恩会 | assemblée spirituelle',
+    'unleavened bread | 无酵饼 | pain sans levain',
+    'regeneration (new birth) | 重生 | nouvelle naissance',
+    'remission of sins | 赦罪 | pardon des péchés',
+    "apostolic church (of the apostles' time) | 使徒时代的教会 | Église apostolique",
+    'latter rain | 晚雨 | pluie de l’arrière-saison',
+    'speak in tongues | 说灵言 | parler en langues',
+    'have a part with the Lord | 与主有分 | avoir part avec le Seigneur',
+  ];
+  for (const term of terms) assert.ok(prompt.includes(term), term);
+  q.close();
+});
+
 test('single-user pacing keeps up with short phrases within 30 requests per minute', async (t) => {
   const calls = [];
   const tick = clock(t, (texts) => {
