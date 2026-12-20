@@ -1,4 +1,4 @@
-import { createQueue, createTurn, sourceText } from './batches.js?v=8';
+import { createQueue, createTurn, sourceText, translationMode } from './batches.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 const key = $('key'),
@@ -14,16 +14,24 @@ function queueStatus(message) {
 const rows = new Map();
 let active = null;
 
-function showMode() {
-  const frenchOnly = $('interpreted').checked;
-  $('standard').hidden = frenchOnly;
-  $('source-line').hidden = !frenchOnly;
-  if (!rows.size) showLanguages(frenchOnly);
-  if (!active) render('Ready');
+function selectedMode() {
+  const source = $('interpreted').checked ? $('source').value : null;
+  return translationMode(source, $('output').value === 'both');
 }
 
-function showLanguages(frenchOnly) {
-  $('en-title').hidden = $('zh-title').hidden = frenchOnly;
+function showMode() {
+  const mode = selectedMode();
+  $('standard').hidden = Boolean(mode.source);
+  $('source-line').hidden = !mode.source;
+  $('both').textContent = mode.source === 'zh' ? 'French + English' : 'French + Chinese';
+  if (active && !active.test && !active.stopping) active.mode = mode;
+  if (!rows.size || active?.started) showLanguages(mode);
+  render($('status').textContent);
+}
+
+function showLanguages(mode) {
+  $('en-title').hidden = Boolean(mode.source) && !mode.targets.includes('en');
+  $('zh-title').hidden = !mode.targets.includes('zh');
 }
 
 $('mode').onchange = showMode;
@@ -41,7 +49,8 @@ function render(status) {
   document.body.classList.toggle('active', Boolean(active?.started));
   key.disabled = running && !testing;
   key.placeholder = key.disabled ? 'Session key in memory' : 'Enter your AssemblyAI key';
-  $('mode').disabled = $('interval').disabled = running && !testing;
+  $('solo').disabled = $('interpreted').disabled = $('interval').disabled = running && !testing;
+  $('source').disabled = $('output').disabled = Boolean(stopping);
   start.disabled = Boolean((!running || testing) && !key.value.trim());
   start.classList.toggle('stop', running && !testing);
   start.querySelector('span').textContent = stopping
@@ -56,15 +65,15 @@ function render(status) {
     : running
       ? status
       : 'Ready when you are';
-  const frenchOnly = $('interpreted').checked;
+  const interpreted = $('interpreted').checked;
   const language = $('source').value === 'zh' ? 'Mandarin' : 'English';
   $('empty').querySelector('p').textContent = testing
     ? 'Speak and watch the level above. Audio stays on this device.'
     : running
-      ? frenchOnly
-        ? 'Listening for ' + language + '. French captions will appear here.'
+      ? interpreted
+        ? 'Listening for ' + language + '. The interpreter’s repeat is skipped.'
         : 'English captions appear first, followed by both translations.'
-      : frenchOnly
+      : interpreted
         ? 'Select the language spoken first. The interpreter’s repeat is skipped.'
         : 'Enter your key, press Start and speak English.';
 }
@@ -80,12 +89,19 @@ $('latest').onclick = latest;
 function caption(s, event) {
   const id = event.turn_order;
   if (!Number.isInteger(id)) return;
-  // If a final turn was lost, keep its last English preview for translation.
+  // Snapshot the direction on the first event, even for skipped interpreter turns.
+  if (s.turnId !== id) {
+    s.turnId = id;
+    s.turnMode = s.mode;
+  }
+  // If a final turn was lost, keep its last preview for translation.
   if (s.preview && id > s.preview.id) finalize(s, s.preview);
   let row = rows.get(id);
   const follow = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60;
-  const spoken = sourceText(event, s.input);
-  if (s.input && !spoken && event.transcript?.trim()) {
+  if (row?.final) return;
+  const mode = row?.mode ?? s.turnMode;
+  const spoken = sourceText(event, mode.source);
+  if (mode.source && !spoken && event.transcript?.trim()) {
     // A draft may resolve to the other language once the turn completes.
     if (row && !row.final && event.end_of_turn) {
       row.turn.cancel();
@@ -100,12 +116,11 @@ function caption(s, event) {
   if (!row && !spoken) return;
   if (!row) {
     const el = document.createElement('article');
-    row = { id, el, lines: {} };
-    if (!s.input) {
-      row.lines.en = line('EN', 'en');
-      row.lines.zh = line('ZH', 'zh-Hans');
+    row = { id, el, mode, lines: {} };
+    if (!mode.source) row.lines.en = line('EN', 'en');
+    for (const lang of mode.targets) {
+      row.lines[lang] = line(lang.toUpperCase(), lang === 'zh' ? 'zh-Hans' : lang);
     }
-    row.lines.fr = line('FR', 'fr');
     function line(label, lang) {
       const p = el.appendChild(document.createElement('p'));
       p.lang = lang;
@@ -114,21 +129,25 @@ function caption(s, event) {
       span.textContent = '…';
       return span;
     }
-    row.turn = createTurn(s.queue, s.interval, (lang, value) => {
-      const follow = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60;
-      row.lines[lang].textContent = value;
-      if (follow) latest();
-    });
+    row.turn = createTurn(
+      s.queue,
+      s.interval,
+      (lang, value) => {
+        const follow = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60;
+        row.lines[lang].textContent = value;
+        if (follow) latest();
+      },
+      mode,
+    );
     el.className = 'draft';
     transcript.append(el);
     rows.set(id, row);
     $('empty').hidden = true;
     $('copy').disabled = false;
   }
-  if (row.final) return;
   if (spoken) {
     row.text = spoken;
-    if (row.lines.en) row.lines.en.textContent = spoken;
+    if (!mode.source) row.lines.en.textContent = spoken;
   }
   s.preview = row;
   if (event.end_of_turn) finalize(s, row);
@@ -152,7 +171,7 @@ async function temporaryToken(s) {
   const headers = { Authorization: key.value.trim(), 'Content-Type': 'application/json' };
   key.value = '';
   s.queue = createQueue(headers.Authorization, {
-    source: s.input,
+    mode: s.mode,
     changed: queueStatus,
     failed(message) {
       if (active !== s) return;
@@ -265,13 +284,11 @@ function stream(s, token) {
     token,
     speech_model: 'assemblyai-stt-3-7-realtime',
     sample_rate: String(s.ctx.sampleRate),
-    ...(s.input
+    ...(s.mode.source
       ? {
           language_detection: 'true',
           prompt:
-            s.input === 'zh'
-              ? 'A bilingual True Jesus Church service. The speaker speaks Mandarin Chinese first, then a human interpreter repeats each sentence in English.'
-              : 'A bilingual True Jesus Church service. The speaker speaks English first, then a human interpreter repeats each sentence in Mandarin Chinese.',
+            'A bilingual True Jesus Church service. A speaker and interpreter alternate between Mandarin Chinese and English. The original speaker can change during the service.',
           min_turn_silence: '320',
           max_turn_silence: '480',
         }
@@ -295,7 +312,7 @@ function stream(s, token) {
         if (s.stopping) return terminate(s);
         clearTimeout(s.timeout);
         rows.clear();
-        showLanguages(Boolean(s.input));
+        showLanguages(s.mode);
         transcript.replaceChildren();
         $('copy').disabled = true;
         $('empty').hidden = false;
@@ -335,7 +352,7 @@ async function begin(testing) {
   error();
   const s = (active = {
     test: testing,
-    input: $('interpreted').checked ? $('source').value : null,
+    mode: selectedMode(),
     abort: new AbortController(),
     frames: 0,
     interval: Number($('interval').value) * 1000,
@@ -383,7 +400,7 @@ async function begin(testing) {
       s.frames += pcm.length;
       // In bilingual services a hand-off may precede the first transcript.
       // Split on a short quiet gap so a new voice cannot replace the last one.
-      if (s.input) {
+      if (s.mode.source) {
         if (peak >= 0.015) {
           s.lastVoice = s.frames;
           s.voiceFrames = (s.voiceFrames || 0) + pcm.length;

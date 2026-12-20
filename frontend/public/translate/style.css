@@ -136,14 +136,17 @@ footer {
   outline: 3px solid #94a37f;
   outline-offset: 2px;
 }
-#mode:disabled label {
+.options label:has(input:disabled) {
   cursor: default;
+}
+#change-note {
+  font-size: 13px;
 }
 #source-line {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 8px;
   color: var(--muted);
 }
 section {

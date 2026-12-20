@@ -1,7 +1,12 @@
 // Run with Node 22.7+ using node --test frontend/tests/translator.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createQueue, createTurn, sourceText } from '../public/translate/batches.js';
+import {
+  createQueue,
+  createTurn,
+  sourceText,
+  translationMode,
+} from '../public/translate/batches.js';
 
 function clock(t, respond) {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 100000 });
@@ -290,7 +295,12 @@ test('interpreter mode requests and accepts only French without retrying for Chi
     return ok({ fr: 'Bon sabbat !' });
   });
   for (const source of ['zh', 'en']) {
-    const q = createQueue('fake', { source, changed() {}, failed: assert.fail, idle() {} });
+    const q = createQueue('fake', {
+      mode: translationMode(source),
+      changed() {},
+      failed: assert.fail,
+      idle() {},
+    });
     const shown = {};
     const turn = createTurn(q, 7000, (lang, value) => {
       shown[lang] = value;
@@ -308,4 +318,59 @@ test('interpreter mode requests and accepts only French without retrying for Chi
   assert.equal(prompts.length, 2);
   assert.match(prompts[1], /English speech/);
   assert.match(prompts[0], /Mandarin Chinese speech/);
+});
+test('live direction and output changes preserve queued phrases, retries and pacing', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 100000 });
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    const { messages } = JSON.parse(options.body);
+    const prompt = messages[0].content;
+    const speech = JSON.parse(messages[1].content);
+    calls.push({ prompt, speech, time: Date.now() });
+    if (calls.length === 1) return new Response(null, { status: 503 });
+    if (calls.length === 2) return ok({ fr: 'Bonjour', en: 'Hello' });
+    if (calls.length === 3) return ok({ fr: 'Merci', zh: '谢谢' });
+    return ok({ fr: 'Au revoir' });
+  });
+
+  const zh = translationMode('zh', true);
+  const en = translationMode('en', true);
+  const q = createQueue('fake', { mode: zh, changed() {}, failed: assert.fail, idle() {} });
+  const lines = [];
+  function add(text, mode) {
+    const row = {};
+    lines.push(row);
+    const turn = createTurn(
+      q,
+      7000,
+      (lang, value) => {
+        row[lang] = value;
+      },
+      mode,
+    );
+    turn.finish(text);
+  }
+  add('你好', zh);
+  add('Thank you', en);
+  add('Goodbye', translationMode('en', false));
+  for (const ms of [150, 2150, 2150, 2150]) {
+    t.mock.timers.tick(ms);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.deepEqual(
+    calls.map((c) => c.speech),
+    [{ 0: '你好' }, { 0: '你好' }, { 0: 'Thank you' }, { 0: 'Goodbye' }],
+  );
+  assert.equal(calls[0].prompt, calls[1].prompt);
+  assert.match(calls[1].prompt, /Mandarin Chinese speech.*French .*English \(en\)/);
+  assert.match(calls[2].prompt, /English speech.*French .*Simplified Chinese/);
+  assert.match(calls[3].prompt, /French \(fr\) only/);
+  assert.ok(calls.slice(1).every((call, i) => call.time - calls[i].time >= 2150));
+  assert.deepEqual(lines, [
+    { fr: 'Bonjour', en: 'Hello' },
+    { fr: 'Merci', zh: '谢谢' },
+    { fr: 'Au revoir' },
+  ]);
+  assert.equal(q.busy(), false);
+  q.close();
 });

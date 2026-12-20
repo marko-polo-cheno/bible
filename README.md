@@ -20,10 +20,11 @@ A small orchard of tools for studying the Bible — live at [almondsandolives.ca
   True Jesus Church’s [Chinese](https://tjc.org/zh/articles-of-faith/) and
   [French](https://tjc.org/fr/fondements/) statements of faith.
   Without an interpreter, English captions are translated into both languages.
-  With a human interpreter, choose Mandarin first (default) or English first
-  before starting. The page translates the original speaker into French and
-  skips the interpreter. Only French captions are shown and copied. Overlapping
-  speech can still produce omissions or repeats.
+  With a human interpreter, choose Mandarin first (default) or English first.
+  French and the other speaker’s language appear by default. French only is
+  also available. Both controls work live starting with the next phrase.
+  Earlier captions retain their languages. The app skips the interpreter’s
+  repeat, though overlapping speech can still cause omissions or repeats.
   Each session uses single-user pacing and retries delayed translations.
   Stop ends audio first and lets queued text finish. Cancel discards remaining work.
   The [longer-term plan](docs/ideas/live-translator.md) covers shared rooms.
