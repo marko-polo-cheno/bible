@@ -16,6 +16,9 @@ A small orchard of tools for studying the Bible — live at [almondsandolives.ca
   key for each session. The standalone page runs without site analytics and
   uses a temporary token for streaming. The key stays in tab memory during
   the session for text requests directly to AssemblyAI. Test mic stays local.
+  Translation uses Gemini 3.8 Flash through AssemblyAI with terminology from the
+  True Jesus Church’s [Chinese](https://tjc.org/zh/articles-of-faith/) and
+  [French](https://tjc.org/fr/fondements/) statements of faith.
   Each session uses single-user pacing and retries delayed translations.
   Stop ends audio first and lets queued text finish. Cancel discards remaining work.
   The [longer-term plan](docs/ideas/live-translator.md) covers shared rooms.

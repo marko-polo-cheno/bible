@@ -8,7 +8,13 @@ function clock(t, respond) {
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url, 'https://llm-gateway.assemblyai.com/v1/chat/completions');
     assert.equal(options.headers.Authorization, 'fake');
-    return respond(JSON.parse(JSON.parse(options.body).messages[1].content), options.signal);
+    const body = JSON.parse(options.body);
+    assert.equal(body.model, 'gemini-3.8-flash');
+    assert.equal(body.messages[0].role, 'system');
+    assert.match(body.messages[0].content, /真耶稣教会.*Véritable Jésus Église/);
+    assert.match(body.messages[0].content, /Sabbath.*安息日.*sabbat/);
+    assert.equal(body.messages[1].role, 'user');
+    return respond(JSON.parse(body.messages[1].content), options.signal);
   });
   return async (ms) => {
     t.mock.timers.tick(ms);
