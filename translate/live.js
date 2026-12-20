@@ -1,4 +1,4 @@
-import { createQueue, createTurn } from './batches.js?v=4';
+import { createQueue, createTurn } from './batches.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const key = $('key'),
