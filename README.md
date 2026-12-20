@@ -21,8 +21,9 @@ A small orchard of tools for studying the Bible — live at [almondsandolives.ca
   [French](https://tjc.org/fr/fondements/) statements of faith.
   Without an interpreter, English captions are translated into both languages.
   With a human interpreter, choose Mandarin first (default) or English first.
-  French and the other speaker’s language appear by default. French only is
-  also available. Both controls work live starting with the next phrase.
+  The original caption appears as the speaker talks. Translations appear below
+  in French and the other speaker’s language by default. Choosing French only
+  keeps the original caption. Both controls apply to the next phrase.
   Earlier captions retain their languages. The app skips the interpreter’s
   repeat, though overlapping speech can still cause omissions or repeats.
   Each session uses single-user pacing and retries delayed translations.

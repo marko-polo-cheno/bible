@@ -30,9 +30,17 @@ function showMode() {
   render($('status').textContent);
 }
 
+function captionLanguages(mode) {
+  return [mode.source ?? 'en', ...mode.targets];
+}
+
 function showLanguages(mode) {
-  $('en-title').hidden = Boolean(mode.source) && !mode.targets.includes('en');
-  $('zh-title').hidden = !mode.targets.includes('zh');
+  const languages = captionLanguages(mode);
+  for (const lang of ['en', 'zh', 'fr']) {
+    const title = $(lang + '-title');
+    title.hidden = !languages.includes(lang);
+    title.style.order = languages.indexOf(lang);
+  }
 }
 
 $('mode').onchange = showMode;
@@ -75,7 +83,7 @@ function render(status) {
         ? 'Listening for ' + language + '. The interpreter’s repeat is skipped.'
         : 'English captions appear first, followed by both translations.'
       : interpreted
-        ? 'Select the language spoken first. The interpreter’s repeat is skipped.'
+        ? 'The original caption appears first. The interpreter’s repeat is skipped.'
         : 'Enter your key, press Start and speak English.';
 }
 
@@ -118,8 +126,7 @@ function caption(s, event) {
   if (!row) {
     const el = document.createElement('article');
     row = { id, el, mode, lines: {} };
-    if (!mode.source) row.lines.en = line('EN', 'en');
-    for (const lang of mode.targets) {
+    for (const lang of captionLanguages(mode)) {
       row.lines[lang] = line(lang.toUpperCase(), lang === 'zh' ? 'zh-Hans' : lang);
     }
     function line(label, lang) {
@@ -148,7 +155,7 @@ function caption(s, event) {
   }
   if (spoken) {
     row.text = spoken;
-    if (!mode.source) row.lines.en.textContent = spoken;
+    row.lines[mode.source ?? 'en'].textContent = spoken;
   }
   s.preview = row;
   if (event.end_of_turn) finalize(s, row);
