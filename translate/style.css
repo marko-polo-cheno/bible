@@ -99,7 +99,7 @@ footer {
 }
 .options {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr minmax(72px, 0.55fr);
   background: #eae9df;
   border-radius: 13px;
   padding: 4px;
@@ -483,6 +483,10 @@ footer {
   .controls {
     margin: 16px 0 12px;
     padding: 17px;
+  }
+  .options span {
+    font-size: 13px;
+    padding: 8px 4px;
   }
   .keyline {
     grid-template-columns: minmax(0, 1fr) 94px;
