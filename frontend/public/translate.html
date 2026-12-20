@@ -11,8 +11,8 @@
     <meta name="theme-color" content="#faf7f0" />
     <title>Live Translator · Almonds &amp; Olives</title>
     <link rel="icon" href="./favicon.svg" />
-    <link rel="stylesheet" href="./translate/style.css?v=12" />
-    <script type="module" src="./translate/live.js?v=12"></script>
+    <link rel="stylesheet" href="./translate/style.css?v=13" />
+    <script type="module" src="./translate/live.js?v=13"></script>
   </head>
   <body>
     <main>
@@ -23,11 +23,13 @@
         </div>
       </header>
       <h1>Live Translator</h1>
-      <fieldset id="mode" aria-label="Human interpretation">
+      <fieldset id="mode" aria-label="Translation mode">
         <div class="options">
           <label><input type="radio" name="mode" id="solo" checked /><span>Without a human interpreter</span></label>
           <label><input type="radio" name="mode" id="interpreted" /><span>With a human interpreter</span></label>
+          <label><input type="radio" name="mode" id="group" /><span>Group</span></label>
         </div>
+        <p class="intro" id="group-info" hidden>English ↔ Français · Speak either language</p>
         <p class="intro" id="standard">English speech → Simplified Chinese and French</p>
         <div id="source-line" hidden>
           <select id="source" aria-label="Original speaker’s language">

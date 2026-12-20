@@ -1,5 +1,5 @@
 import { createPauseDetector } from './pauses.js?v=10';
-import { createQueue, createTurn, sourceText, translationMode } from './batches.js?v=12';
+import { createQueue, createTurn, sourceText, translationMode } from './batches.js?v=13';
 
 const $ = (id) => document.getElementById(id);
 const key = $('key'),
@@ -16,7 +16,7 @@ const rows = new Map();
 let active = null;
 
 function selectedMode() {
-  const source = $('interpreted').checked ? $('source').value : null;
+  const source = $('group').checked ? 'group' : $('interpreted').checked ? $('source').value : null;
   return translationMode(source, $('output').value === 'both', {
     model: $('model').value,
     literal: $('style').value === 'literal',
@@ -29,7 +29,8 @@ function showMode() {
     ? 'Translates each phrase without earlier captions. Changes apply to the next phrase.'
     : 'Uses recent phrases to clarify names and Bible terms. Changes apply to the next phrase.';
   $('standard').hidden = Boolean(mode.source);
-  $('source-line').hidden = !mode.source;
+  $('source-line').hidden = !$('interpreted').checked;
+  $('group-info').hidden = mode.source !== 'group';
   $('both').textContent = mode.source === 'zh' ? 'French + English' : 'French + Chinese';
   if (active && !active.test && !active.stopping) active.mode = mode;
   if (!rows.size || active?.started) showLanguages(mode);
@@ -37,7 +38,7 @@ function showMode() {
 }
 
 function captionLanguages(mode) {
-  return [mode.source ?? 'en', ...mode.targets];
+  return mode.source === 'group' ? mode.targets : [mode.source ?? 'en', ...mode.targets];
 }
 
 function showLanguages(mode) {
@@ -64,7 +65,8 @@ function render(status) {
   document.body.classList.toggle('active', Boolean(active?.started));
   key.disabled = running && !testing;
   key.placeholder = key.disabled ? 'Session key in memory' : 'Enter your AssemblyAI key';
-  $('solo').disabled = $('interpreted').disabled = $('interval').disabled = running && !testing;
+  for (const id of ['solo', 'interpreted', 'group', 'interval'])
+    $(id).disabled = running && !testing;
   for (const id of ['source', 'output', 'model', 'style']) $(id).disabled = Boolean(stopping);
   start.disabled = Boolean((!running || testing) && !key.value.trim());
   start.classList.toggle('stop', running && !testing);
@@ -84,13 +86,15 @@ function render(status) {
   const language = $('source').value === 'zh' ? 'Mandarin' : 'English';
   $('empty').querySelector('p').textContent = testing
     ? 'Speak and watch the level above. Audio stays on this device.'
-    : running
-      ? interpreted
-        ? 'Listening for ' + language + '. The interpreter’s repeat is skipped.'
-        : 'English captions appear first, followed by both translations.'
-      : interpreted
-        ? 'The original caption appears first. The interpreter’s repeat is skipped.'
-        : 'Enter your key, press Start and speak English.';
+    : $('group').checked
+      ? 'Take turns speaking English or French. Both languages appear automatically.'
+      : running
+        ? interpreted
+          ? 'Listening for ' + language + '. The interpreter’s repeat is skipped.'
+          : 'English captions appear first, followed by both translations.'
+        : interpreted
+          ? 'The original caption appears first. The interpreter’s repeat is skipped.'
+          : 'Enter your key, press Start and speak English.';
 }
 
 function latest() {
@@ -132,8 +136,15 @@ function caption(s, event) {
   if (!row) {
     const el = document.createElement('article');
     row = { id, el, mode, lines: {} };
+    if (mode.source === 'group') {
+      row.original = line('Live', 'und');
+      row.lines.live = row.original;
+    }
     for (const lang of captionLanguages(mode)) {
       row.lines[lang] = line(lang.toUpperCase(), lang === 'zh' ? 'zh-Hans' : lang);
+    }
+    if (row.original) {
+      for (const lang of mode.targets) row.lines[lang].parentElement.hidden = true;
     }
     function line(label, lang) {
       const p = el.appendChild(document.createElement('p'));
@@ -146,9 +157,19 @@ function caption(s, event) {
     row.turn = createTurn(
       s.queue,
       s.interval,
-      (lang, value) => {
+      (lang, value, failed) => {
         const follow = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60;
+        if (row.original) {
+          if (failed) row.failed = true;
+          row.lines[lang].parentElement.hidden = false;
+        }
         row.lines[lang].textContent = value;
+        if (
+          row.original &&
+          !row.failed &&
+          mode.targets.every((l) => !row.lines[l].parentElement.hidden)
+        )
+          row.original.parentElement.hidden = true;
         if (follow) latest();
       },
       mode,
@@ -161,7 +182,14 @@ function caption(s, event) {
   }
   if (spoken) {
     row.text = spoken;
-    row.lines[mode.source ?? 'en'].textContent = spoken;
+    if (row.original) {
+      if (row.original.textContent !== spoken) {
+        row.original.parentElement.hidden = false;
+        row.failed = false;
+        for (const lang of mode.targets) row.lines[lang].parentElement.hidden = true;
+      }
+      row.original.textContent = spoken;
+    } else row.lines[mode.source ?? 'en'].textContent = spoken;
   }
   s.preview = row;
   if (event.end_of_turn) finalize(s, row);
@@ -302,7 +330,9 @@ function stream(s, token) {
       ? {
           language_detection: 'true',
           prompt:
-            'A True Jesus Church Bible study with a consecutive interpreter. Mandarin Chinese and English alternate rapidly, sometimes in one utterance. Chinese Union Version vocabulary includes 圣经、圣殿、耶和华的殿、自有永有者、作王、列王纪、约阿施、大卫、所罗门、洗脚礼、彼此赦免、圣灵.',
+            s.mode.source === 'group'
+              ? 'An English and French group conversation. People take turns in either language. Transcribe each speaker in the language spoken.'
+              : 'A True Jesus Church Bible study with a consecutive interpreter. Mandarin Chinese and English alternate rapidly, sometimes in one utterance. Chinese Union Version vocabulary includes 圣经、圣殿、耶和华的殿、自有永有者、作王、列王纪、约阿施、大卫、所罗门、洗脚礼、彼此赦免、圣灵.',
           min_turn_silence: '320',
           max_turn_silence: '480',
         }
@@ -474,6 +504,7 @@ $('copy').onclick = async () => {
       [...rows.values()]
         .map((row) =>
           Object.values(row.lines)
+            .filter((line) => !line.parentElement.hidden)
             .map((line) => line.textContent)
             .join('\n'),
         )

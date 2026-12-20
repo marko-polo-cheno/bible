@@ -20,6 +20,8 @@ A small orchard of tools for studying the Bible — live at [almondsandolives.ca
   True Jesus Church’s [Chinese](https://tjc.org/zh/articles-of-faith/) and
   [French](https://tjc.org/fr/fondements/) statements of faith.
   Without an interpreter, English captions are translated into both languages.
+  In Group mode, people can take turns speaking English or French into the same
+  microphone. Each phrase appears in both languages automatically.
   With a human interpreter, choose Mandarin first (default) or English first.
   The original caption appears as the speaker talks. Translations appear below
   in French and the other speaker’s language by default. Choosing French only

@@ -456,3 +456,38 @@ test('model and style switches isolate queued requests, retries and prior speech
   assert.equal(q.busy(), false);
   q.close();
 });
+
+test('group mode keeps both speakers and translates in either direction in one batch', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  const mode = translationMode('group');
+  assert.deepEqual(mode.targets, ['en', 'fr']);
+  const lines = [{}, {}, {}];
+  const speech = ['À quelle heure ?', 'At nine.', 'Okay, merci.'];
+  let request;
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    request = JSON.parse(options.body);
+    return ok({
+      0: { source: 'fr', en: 'What time?', fr: 'Do not rewrite' },
+      1: { source: 'en', en: 'Do not rewrite', fr: 'À neuf heures.' },
+      2: { source: 'mixed', en: 'Okay, thanks.', fr: 'Bien, merci.' },
+    });
+  });
+  const q = createQueue('fake', { mode, changed() {}, idle() {}, failed: assert.fail });
+  speech.forEach((transcript, i) => {
+    const text = sourceText({ transcript }, mode.source);
+    assert.equal(text, transcript);
+    createTurn(q, 7000, (lang, value) => {
+      lines[i][lang] = value;
+    }).finish(text);
+  });
+  t.mock.timers.tick(150);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.match(request.messages[0].content, /English and French group/);
+  assert.deepEqual(lines, [
+    { en: 'What time?', fr: speech[0] },
+    { en: speech[1], fr: 'À neuf heures.' },
+    { en: 'Okay, thanks.', fr: 'Bien, merci.' },
+  ]);
+  assert.equal(q.busy(), false);
+  q.close();
+});
