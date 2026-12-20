@@ -1,4 +1,5 @@
-import { createQueue, createTurn, sourceText, translationMode } from './batches.js?v=9';
+import { createPauseDetector } from './pauses.js?v=10';
+import { createQueue, createTurn, sourceText, translationMode } from './batches.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const key = $('key'),
@@ -288,7 +289,7 @@ function stream(s, token) {
       ? {
           language_detection: 'true',
           prompt:
-            'A bilingual True Jesus Church service. A speaker and interpreter alternate between Mandarin Chinese and English. The original speaker can change during the service.',
+            'A True Jesus Church Bible study with a consecutive interpreter. Mandarin Chinese and English alternate rapidly, sometimes in one utterance. Chinese Union Version vocabulary includes 圣经、圣殿、耶和华的殿、自有永有者、作王、列王纪、约阿施、大卫、所罗门、洗脚礼、彼此赦免、圣灵.',
           min_turn_silence: '320',
           max_turn_silence: '480',
         }
@@ -378,7 +379,7 @@ async function begin(testing) {
       }
     };
     await resumed;
-    await ctx.audioWorklet.addModule('./translate/microphone.js');
+    await ctx.audioWorklet.addModule('./translate/microphone.js?v=10');
     if (active !== s) return;
     const node = (s.node = new AudioWorkletNode(ctx, 'microphone', {
       channelCount: 1,
@@ -387,7 +388,8 @@ async function begin(testing) {
     }));
     s.source = ctx.createMediaStreamSource(tracks);
     s.source.connect(node).connect(ctx.destination);
-    node.port.onmessage = ({ data: { pcm, peak } }) => {
+    const pause = s.mode.source ? createPauseDetector(ctx.sampleRate) : null;
+    node.port.onmessage = ({ data: { pcm, peak, rms } }) => {
       if (active !== s || s.stopping) return;
       $('level').value = Math.max(0, 60 + 20 * Math.log10(peak || 0.00001));
       if (testing || !s.started || s.ws.readyState !== WebSocket.OPEN) return;
@@ -398,21 +400,10 @@ async function begin(testing) {
       }
       s.ws.send(pcm.buffer);
       s.frames += pcm.length;
-      // In bilingual services a hand-off may precede the first transcript.
-      // Split on a short quiet gap so a new voice cannot replace the last one.
-      if (s.mode.source) {
-        if (peak >= 0.015) {
-          s.lastVoice = s.frames;
-          s.voiceFrames = (s.voiceFrames || 0) + pcm.length;
-        } else if (s.lastVoice && s.frames - s.lastVoice >= ctx.sampleRate * 0.45) {
-          if (s.voiceFrames >= ctx.sampleRate * 0.2) {
-            s.deadline = null;
-            s.ws.send('{"type":"ForceEndpoint"}');
-          }
-          s.lastVoice = s.voiceFrames = 0;
-        }
-      }
-      if (s.deadline != null && (s.frames * 1000) / ctx.sampleRate >= s.deadline) {
+      if (
+        pause?.(rms, pcm.length) ||
+        (s.deadline != null && (s.frames * 1000) / ctx.sampleRate >= s.deadline)
+      ) {
         s.deadline = null;
         s.ws.send('{"type":"ForceEndpoint"}');
       }
