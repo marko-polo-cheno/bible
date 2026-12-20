@@ -1,7 +1,7 @@
 // Run with Node 22.7+ using node --test frontend/tests/translator.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createQueue } from '../public/translate/batches.js';
+import { createQueue, createTurn } from '../public/translate/batches.js';
 
 function clock(t, respond) {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 100000 });
@@ -113,5 +113,100 @@ test('closing aborts pending requests and prevents further translations', async 
   await tick(30000);
   assert.ok(signal.aborted);
   assert.equal(started, 1);
+  assert.equal(q.busy(), false);
+});
+test('a continuously revised phrase gets translated even if the final signal never arrives', async (t) => {
+  const calls = [];
+  const tick = clock(t, (texts) => {
+    calls.push(texts[0]);
+    return ok({ zh: '中文 ' + texts[0], fr: 'fr ' + texts[0] });
+  });
+  const shown = {};
+  const turn = createTurn(queue(), 7000, (lang, value) => {
+    shown[lang] = value;
+  });
+  for (let i = 1; i <= 9; i++) {
+    turn.preview('draft ' + i);
+    await tick(1000);
+  }
+  await tick(150);
+  assert.deepEqual(calls, ['draft 9']);
+  assert.deepEqual(shown, { zh: '中文 draft 9', fr: 'fr draft 9' });
+  turn.preview('draft 10');
+  turn.finish('final wording');
+  await tick(2200);
+  await tick(15000);
+  assert.deepEqual(calls, ['draft 9', 'final wording']);
+  assert.deepEqual(shown, { zh: '中文 final wording', fr: 'fr final wording' });
+});
+
+test('a corrected final turn supersedes a late preview and unchanged finals are sent only once', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const calls = [];
+  const q = {
+    add(text, update) {
+      calls.push({ text, update });
+    },
+  };
+  const shown = {};
+  const turn = createTurn(q, 7000, (lang, value) => {
+    shown[lang] = value;
+  });
+  turn.preview('first');
+  t.mock.timers.tick(9000);
+  turn.finish('second');
+  calls[1].update({ zh: '二', fr: 'deux' });
+  calls[0].update({ zh: '一', fr: 'un' });
+  assert.deepEqual(shown, { zh: '二', fr: 'deux' });
+  const same = createTurn(q, 7000, assert.fail);
+  same.preview('unchanged');
+  t.mock.timers.tick(9000);
+  same.finish('unchanged');
+  const cancelled = createTurn(q, 7000, assert.fail);
+  cancelled.preview('discarded');
+  cancelled.cancel();
+  t.mock.timers.tick(10000);
+  assert.deepEqual(
+    calls.map((c) => c.text),
+    ['first', 'second', 'unchanged'],
+  );
+});
+
+test('a stuck network request cannot block later English turns even when abort is ignored', async (t) => {
+  let attempts = 0;
+  const tick = clock(t, () => {
+    if (++attempts === 1) return new Promise(() => {});
+    return ok({ 0: { zh: '甲', fr: 'A' }, 1: { zh: '乙', fr: 'B' } });
+  });
+  const q = queue();
+  const result = [];
+  const update = (data) => {
+    if (data) result.push(data.fr);
+    return Boolean(data);
+  };
+  q.add('one', update);
+  await tick(150);
+  q.add('two', update);
+  await tick(12000);
+  await tick(150);
+  assert.equal(attempts, 2);
+  assert.deepEqual(result, ['A', 'B']);
+  assert.equal(q.busy(), false);
+});
+
+test('seven-second turns keep translating after six minutes without duplicate calls', async (t) => {
+  let completed = 0;
+  const tick = clock(t, () => ok({ zh: '中文', fr: 'français' }));
+  const q = queue();
+  for (let i = 0; i < 55; i++) {
+    const turn = createTurn(q, 7000, (lang) => {
+      if (lang === 'fr') completed++;
+    });
+    turn.preview('another phrase');
+    await tick(7000);
+    turn.finish('another phrase');
+    await tick(150);
+  }
+  assert.equal(completed, 55);
   assert.equal(q.busy(), false);
 });

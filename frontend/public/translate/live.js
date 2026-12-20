@@ -1,4 +1,4 @@
-import { createQueue } from './batches.js?v=3';
+import { createQueue, createTurn } from './batches.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const key = $('key'),
@@ -77,6 +77,11 @@ function caption(s, event) {
       span.textContent = '…';
       return span;
     }
+    row.turn = createTurn(s.queue, s.interval, (lang, value) => {
+      const follow = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60;
+      row[lang].textContent = value;
+      if (follow) latest();
+    });
     el.className = 'draft';
     transcript.append(el);
     rows.set(id, row);
@@ -87,6 +92,11 @@ function caption(s, event) {
   if (spoken) row.en.textContent = spoken;
   s.preview = row;
   if (event.end_of_turn) finalize(s, row);
+  else {
+    // Some partials can arrive without a matching SpeechStarted or final turn.
+    s.deadline ??= (s.frames * 1000) / s.ctx.sampleRate + s.interval;
+    row.turn.preview(row.en.textContent);
+  }
   if (follow) latest();
 }
 
@@ -95,18 +105,7 @@ function finalize(s, row) {
   row.final = true;
   row.el.className = '';
   if (s.preview === row) s.preview = null;
-  s.queue.add(row.en.textContent, (answer, reason) => {
-    const follow = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60;
-    for (const lang of ['zh', 'fr']) {
-      if (row[lang].textContent !== '…') continue;
-      const value = answer?.[lang];
-      if (typeof value === 'string' && value.trim() && value.trim() !== '…')
-        row[lang].textContent = value.trim();
-      else if (reason) row[lang].textContent = reason;
-    }
-    if (follow) latest();
-    return row.zh.textContent !== '…' && row.fr.textContent !== '…';
-  });
+  row.turn.finish(row.en.textContent);
 }
 
 async function temporaryToken(s) {
@@ -152,6 +151,7 @@ function stopMic(s) {
 function finish(s, message) {
   if (active !== s) return;
   active = null;
+  s.preview?.turn.cancel();
   s.queue?.close();
   queueStatus('');
   clearTimeout(s.timeout);
@@ -260,7 +260,7 @@ function stream(s, token) {
         break;
       case 'SpeechStarted':
         s.speaking = true;
-        s.deadline = msg.timestamp + Number($('interval').value) * 1000;
+        if (Number.isFinite(msg.timestamp)) s.deadline = msg.timestamp + s.interval;
         break;
       case 'Turn':
         s.speaking = !msg.end_of_turn;
@@ -282,7 +282,12 @@ function stream(s, token) {
 async function begin(testing) {
   if (window.top !== window.self || active || (!testing && !key.value.trim())) return;
   error();
-  const s = (active = { test: testing, abort: new AbortController(), frames: 0 });
+  const s = (active = {
+    test: testing,
+    abort: new AbortController(),
+    frames: 0,
+    interval: Number($('interval').value) * 1000,
+  });
   render('Connecting');
   try {
     if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode)
