@@ -50,6 +50,58 @@ async function translate(key, batch, signal) {
   return { data: translations(choice?.message?.content, batch.length) };
 }
 
+// A partial replaces the previous text for this turn. Do not restart the timer
+// on every word: a continuously changing draft could otherwise wait forever.
+export function createTurn(queue, interval, show) {
+  let timer,
+    latest,
+    submitted,
+    closed = false;
+
+  function submit() {
+    timer = null;
+    if (!latest || latest === submitted) return;
+    const text = (submitted = latest);
+    const received = new Set();
+    queue.add(text, (answer, reason) => {
+      // A correction can arrive while the earlier request is still in flight.
+      if (text !== submitted) return true;
+      for (const lang of ['zh', 'fr']) {
+        if (received.has(lang)) continue;
+        const value = answer?.[lang];
+        if (typeof value === 'string' && value.trim() && value.trim() !== '…') {
+          received.add(lang);
+          show(lang, value.trim());
+        } else if (reason) {
+          show(lang, reason);
+        }
+      }
+      return received.size === 2;
+    });
+  }
+
+  return {
+    preview(text) {
+      if (closed) return;
+      latest = text;
+      // Give the normal forced endpoint two seconds to return a final transcript.
+      if (!timer && text !== submitted) timer = setTimeout(submit, interval + 2000);
+    },
+    finish(text) {
+      if (closed) return;
+      closed = true;
+      clearTimeout(timer);
+      latest = text || latest;
+      submit();
+    },
+    cancel() {
+      closed = true;
+      clearTimeout(timer);
+      submitted = null;
+    },
+  };
+}
+
 export function createQueue(key, { changed, failed, idle }) {
   const pending = [];
   let next = 0,
@@ -75,12 +127,19 @@ export function createQueue(key, { changed, failed, idle }) {
 
     const controller = new AbortController();
     request = controller;
-    const timeout = setTimeout(() => controller.abort(), 12000);
+    // Release the queue even if the browser never settles an aborted fetch.
+    let timeout;
+    const deadline = new Promise((resolve) => {
+      timeout = setTimeout(() => {
+        controller.abort();
+        resolve({ reason: 'Translation timed out' });
+      }, 12000);
+    });
     next = Date.now() + requestGapMs;
     changed('Translating');
     let result;
     try {
-      result = await translate(key, batch, controller.signal);
+      result = await Promise.race([translate(key, batch, controller.signal), deadline]);
     } catch {
       result = { reason: controller.signal.aborted ? 'Translation timed out' : 'Connection issue' };
     } finally {
@@ -100,7 +159,7 @@ export function createQueue(key, { changed, failed, idle }) {
       );
       next = Date.now() + wait + Math.random() * 1500;
       pending.unshift(...batch);
-      changed('Account limit · retrying');
+      changed('Account limit · retrying in ' + Math.ceil((next - Date.now()) / 1000) + 's');
     } else {
       consecutiveLimits = 0;
       const retry = [];
