@@ -1,7 +1,7 @@
 // Run with Node 22.7+ using node --test frontend/tests/translator.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createQueue, createTurn, mandarinText } from '../public/translate/batches.js';
+import { createQueue, createTurn, sourceText } from '../public/translate/batches.js';
 
 function clock(t, respond) {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 100000 });
@@ -263,12 +263,23 @@ test('Mandarin is retained once even with English repeats, stale language labels
     { transcript: 'Let us pray together.' },
     { transcript: '请翻到约翰福音3章16节。' },
   ];
-  assert.deepEqual(events.map(mandarinText).filter(Boolean), [
+  assert.deepEqual(events.map((event) => sourceText(event, 'zh')).filter(Boolean), [
     '弟兄姐妹，安息日平安！',
     '欢迎参加SSC。',
     '我们一起祷告。',
     '请翻到约翰福音3章16节。',
   ]);
+});
+
+test('English first skips Mandarin repetitions even when consecutive English turns split a sentence', () => {
+  const turns = ['Welcome to SSC.', '欢迎参加SSC。', 'Let us', 'pray together. 我们一起祷告。'];
+  assert.deepEqual(turns.map((transcript) => sourceText({ transcript }, 'en')).filter(Boolean), [
+    'Welcome to SSC.',
+    'Let us',
+    'pray together.',
+  ]);
+  assert.equal(sourceText({ transcript: 'Happy Sabbath! 安息日平安！' }, 'en'), 'Happy Sabbath!');
+  assert.equal(sourceText({ transcript: 'Read John 3:16.' }, null), 'Read John 3:16.');
 });
 
 test('interpreter mode requests and accepts only French without retrying for Chinese', async (t) => {
@@ -278,20 +289,23 @@ test('interpreter mode requests and accepts only French without retrying for Chi
     prompts.push(JSON.parse(options.body).messages[0].content);
     return ok({ fr: 'Bon sabbat !' });
   });
-  const q = createQueue('fake', { frenchOnly: true, changed() {}, failed: assert.fail, idle() {} });
-  const shown = {};
-  const turn = createTurn(q, 7000, (lang, value) => {
-    shown[lang] = value;
-  });
-  turn.finish('安息日平安');
-  t.mock.timers.tick(150);
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(q.busy(), false);
-  assert.deepEqual(shown, { fr: 'Bon sabbat !' });
-  assert.match(prompts.at(-1), /French \(fr\) only/);
-  assert.match(prompts.at(-1), /真耶稣教会.*Véritable Jésus Église/);
-  assert.doesNotMatch(prompts.at(-1), /"zh":/);
-  q.close();
-  assert.equal(prompts.length, 1);
+  for (const source of ['zh', 'en']) {
+    const q = createQueue('fake', { source, changed() {}, failed: assert.fail, idle() {} });
+    const shown = {};
+    const turn = createTurn(q, 7000, (lang, value) => {
+      shown[lang] = value;
+    });
+    turn.finish(source === 'zh' ? '安息日平安' : 'Happy Sabbath');
+    t.mock.timers.tick(150);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(q.busy(), false);
+    assert.deepEqual(shown, { fr: 'Bon sabbat !' });
+    assert.match(prompts.at(-1), /French \(fr\) only/);
+    assert.match(prompts.at(-1), /真耶稣教会.*Véritable Jésus Église/);
+    assert.doesNotMatch(prompts.at(-1), /"zh":/);
+    q.close();
+  }
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[1], /English speech/);
   assert.match(prompts[0], /Mandarin Chinese speech/);
 });

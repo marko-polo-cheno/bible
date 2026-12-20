@@ -1,4 +1,4 @@
-import { createQueue, createTurn, mandarinText } from './batches.js?v=7';
+import { createQueue, createTurn, sourceText } from './batches.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 const key = $('key'),
@@ -57,14 +57,15 @@ function render(status) {
       ? status
       : 'Ready when you are';
   const frenchOnly = $('interpreted').checked;
+  const language = $('source').value === 'zh' ? 'Mandarin' : 'English';
   $('empty').querySelector('p').textContent = testing
     ? 'Speak and watch the level above. Audio stays on this device.'
     : running
       ? frenchOnly
-        ? 'Listening for Mandarin. French captions will appear here.'
+        ? 'Listening for ' + language + '. French captions will appear here.'
         : 'English captions appear first, followed by both translations.'
       : frenchOnly
-        ? 'Enter your key and press Start. Mandarin is translated into French.'
+        ? 'Select the language spoken first. The interpreter’s repeat is skipped.'
         : 'Enter your key, press Start and speak English.';
 }
 
@@ -83,8 +84,8 @@ function caption(s, event) {
   if (s.preview && id > s.preview.id) finalize(s, s.preview);
   let row = rows.get(id);
   const follow = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60;
-  const spoken = s.interpreted ? mandarinText(event) : event.transcript?.trim();
-  if (s.interpreted && !spoken && event.transcript?.trim()) {
+  const spoken = sourceText(event, s.input);
+  if (s.input && !spoken && event.transcript?.trim()) {
     // A draft may resolve to the other language once the turn completes.
     if (row && !row.final && event.end_of_turn) {
       row.turn.cancel();
@@ -100,7 +101,7 @@ function caption(s, event) {
   if (!row) {
     const el = document.createElement('article');
     row = { id, el, lines: {} };
-    if (!s.interpreted) {
+    if (!s.input) {
       row.lines.en = line('EN', 'en');
       row.lines.zh = line('ZH', 'zh-Hans');
     }
@@ -151,7 +152,7 @@ async function temporaryToken(s) {
   const headers = { Authorization: key.value.trim(), 'Content-Type': 'application/json' };
   key.value = '';
   s.queue = createQueue(headers.Authorization, {
-    frenchOnly: s.interpreted,
+    source: s.input,
     changed: queueStatus,
     failed(message) {
       if (active !== s) return;
@@ -264,11 +265,13 @@ function stream(s, token) {
     token,
     speech_model: 'assemblyai-stt-3-7-realtime',
     sample_rate: String(s.ctx.sampleRate),
-    ...(s.interpreted
+    ...(s.input
       ? {
           language_detection: 'true',
           prompt:
-            'A bilingual True Jesus Church service. The speaker speaks Mandarin Chinese first, then a human interpreter repeats each sentence in English.',
+            s.input === 'zh'
+              ? 'A bilingual True Jesus Church service. The speaker speaks Mandarin Chinese first, then a human interpreter repeats each sentence in English.'
+              : 'A bilingual True Jesus Church service. The speaker speaks English first, then a human interpreter repeats each sentence in Mandarin Chinese.',
           min_turn_silence: '320',
           max_turn_silence: '480',
         }
@@ -292,7 +295,7 @@ function stream(s, token) {
         if (s.stopping) return terminate(s);
         clearTimeout(s.timeout);
         rows.clear();
-        showLanguages(s.interpreted);
+        showLanguages(Boolean(s.input));
         transcript.replaceChildren();
         $('copy').disabled = true;
         $('empty').hidden = false;
@@ -332,7 +335,7 @@ async function begin(testing) {
   error();
   const s = (active = {
     test: testing,
-    interpreted: $('interpreted').checked,
+    input: $('interpreted').checked ? $('source').value : null,
     abort: new AbortController(),
     frames: 0,
     interval: Number($('interval').value) * 1000,
@@ -380,7 +383,7 @@ async function begin(testing) {
       s.frames += pcm.length;
       // In bilingual services a hand-off may precede the first transcript.
       // Split on a short quiet gap so a new voice cannot replace the last one.
-      if (s.interpreted) {
+      if (s.input) {
         if (peak >= 0.015) {
           s.lastVoice = s.frames;
           s.voiceFrames = (s.voiceFrames || 0) + pcm.length;
