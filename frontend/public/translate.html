@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; worker-src 'self'; connect-src https://token.assemblyai.com wss://streaming.assemblyai.com; base-uri 'none'; form-action 'none'; object-src 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#faf7f0" />
+    <title>Live Translator · Almonds &amp; Olives</title>
+    <link rel="icon" href="./favicon.svg" />
+    <link rel="stylesheet" href="./translate/style.css" />
+    <script type="module" src="./translate/live.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a href="./"><img src="./favicon.svg" alt="" width="32" height="32" /> Almonds &amp; Olives</a>
+        <div class="session">
+          <span id="status" role="status">Ready</span> <time id="clock">00:00</time>
+        </div>
+      </header>
+      <h1>Live Translator</h1>
+      <p class="intro">English speech <span aria-hidden="true">→</span> Simplified Chinese and French</p>
+      <section class="controls" aria-label="Translation controls">
+        <div class="keyline">
+          <label for="key">AssemblyAI API key</label>
+          <input
+            type="password"
+            id="key"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="Enter your key for this session"
+            maxlength="128"
+          />
+          <button id="start" disabled><i aria-hidden="true"></i><span>Start</span></button>
+        </div>
+        <p class="note" id="privacy">
+          Your key goes directly to AssemblyAI and isn’t saved by this page. Streaming uses your credits.
+        </p>
+        <div class="mic">
+          <div class="input">
+            <button id="test" title="Check your microphone locally without using credits">
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <rect x="9" y="2" width="6" height="13" rx="3" />
+                <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6" />
+              </svg>
+              <span>Test mic</span>
+            </button>
+            <meter id="level" min="0" max="60" value="0" aria-label="Microphone level"></meter>
+          </div>
+          <label class="boost"
+            ><input id="sensitive" type="checkbox" role="switch" checked /> Sensitive</label
+          >
+          <select id="interval" aria-label="Maximum phrase duration">
+            <option value="5">5s phrases</option>
+            <option value="7" selected>7s phrases</option>
+            <option value="10">10s phrases</option>
+            <option value="15">15s phrases</option>
+          </select>
+        </div>
+        <p id="error" role="alert" hidden></p>
+      </section>
+      <section class="captions" aria-label="Captions">
+        <div class="toolbar">
+          <div class="languages">
+            <b>English</b><b lang="zh-Hans">简体中文</b><b lang="fr">Français</b>
+          </div>
+          <button id="copy" disabled>Copy</button>
+        </div>
+        <div id="scroll">
+          <div id="empty">
+            <div class="wave" aria-hidden="true">
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            </div>
+            <h2>Ready when you are</h2>
+            <p>Enter your key, press Start and speak English.</p>
+          </div>
+          <div id="transcript"></div>
+        </div>
+        <button id="latest" hidden>↓ Latest</button>
+      </section>
+      <footer>SSC · Student Spiritual Convocation</footer>
+    </main>
+  </body>
+</html>

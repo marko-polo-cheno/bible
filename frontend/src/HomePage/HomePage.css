@@ -87,6 +87,10 @@
   color: var(--ao-almond-wood);
 }
 
+.ao-tile:nth-child(3) .ao-tile-icon {
+  color: var(--ao-olive-deep);
+}
+
 .ao-tile-body h2 {
   margin: 0 0 2px;
   font-size: 19px;

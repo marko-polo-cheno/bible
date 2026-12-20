@@ -11,11 +11,17 @@ A small orchard of tools for studying the Bible — live at [almondsandolives.ca
 - **eLibrary** — staged-pipeline search (keyword + category filters + semantic RAG) across
   24,000+ sermons, publications and testimonies.
 
+- [Live Translator](https://almondsandolives.ca/translate.html) — live English captions
+  with Simplified Chinese and French translations. Enter a personal AssemblyAI
+  key for each session. The standalone page runs without site analytics and
+  exchanges the key directly with AssemblyAI for a temporary streaming token.
+  Test mic stays local. Starting a session uses the key owner's account.
+  The [longer-term plan](docs/ideas/live-translator.md) covers shared rooms.
+
 ## Coming soon (vision docs)
 
 One README per idea, covering vision, plan and strategy:
 
-- [Live Translator](docs/ideas/live-translator.md) — real-time sermon translation with verse-lock
 - [The Journey](docs/ideas/the-journey.md) — chronological Bible pilgrimage on a living map
 - [Sabbath Notes](docs/ideas/sabbath-notes.md) — the congregation fills one Bible with sticky notes
 - [Memory Garden](docs/ideas/memory-garden.md) — spaced-repetition memorization as a growing orchard
@@ -23,7 +29,8 @@ One README per idea, covering vision, plan and strategy:
 
 ## Repo layout
 
-Two live apps share one SPA and one API. Offline packages produce the indexes
+Bible and eLibrary share one SPA and one API. Live Translator runs separately
+from `frontend/public/translate.html`. Offline packages produce the indexes
 and labels the API serves at runtime.
 
 ```

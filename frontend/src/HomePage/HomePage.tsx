@@ -32,15 +32,16 @@ const LIVE: Tile[] = [
     to: '/elibrary',
     accent: 'linear-gradient(135deg, var(--ao-almond-cream) 0%, var(--ao-blossom) 100%)',
   },
+  {
+    title: 'Live Translator',
+    blurb: 'Live English captions in Chinese and French',
+    icon: <IconLanguage size={30} stroke={1.6} />,
+    to: './translate.html',
+    accent: 'linear-gradient(135deg, var(--ao-bud), var(--ao-sage-light))',
+  },
 ];
 
 const SOON: Tile[] = [
-  {
-    title: 'Live Translator',
-    blurb: 'Real-time sermon translation',
-    icon: <IconLanguage size={26} stroke={1.6} />,
-    accent: '',
-  },
   {
     title: 'The Journey',
     blurb: 'Walk the Bible chronologically, on a living map',
@@ -72,8 +73,8 @@ function HomePage() {
       </header>
 
       <main className="ao-home-grid">
-        {LIVE.map((t) => (
-          <Link key={t.title} to={t.to!} className="ao-tile ao-tile-live">
+        {LIVE.map((t) => {
+          const content = <>
             <div className="ao-tile-icon" style={{ background: t.accent }}>
               {t.icon}
             </div>
@@ -84,8 +85,14 @@ function HomePage() {
             <span className="ao-tile-arrow" aria-hidden="true">
               →
             </span>
-          </Link>
-        ))}
+          </>;
+          // Fully leave the analytics-enabled SPA before accepting credentials.
+          return t.to?.endsWith('.html') ? (
+            <a key={t.title} href={t.to} className="ao-tile ao-tile-live">{content}</a>
+          ) : (
+            <Link key={t.title} to={t.to!} className="ao-tile ao-tile-live">{content}</Link>
+          );
+        })}
 
         <div className="ao-home-soon-row">
           {SOON.map((t) => (
