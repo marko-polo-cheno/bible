@@ -91,8 +91,53 @@ footer {
     italic 18px/1.5 Georgia,
     serif;
 }
-.intro span {
-  padding: 0 3px;
+#mode {
+  border: 0;
+  padding: 0;
+  margin: 16px 0 0;
+  min-width: 0;
+}
+.options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #eae9df;
+  border-radius: 13px;
+  padding: 4px;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.options label {
+  position: relative;
+  cursor: pointer;
+}
+.options input {
+  position: absolute;
+  opacity: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  cursor: inherit;
+}
+.options span {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  text-wrap: balance;
+  border-radius: 10px;
+  padding: 10px 6px;
+  height: 100%;
+  line-height: 1.3;
+}
+.options input:checked + span {
+  color: white;
+  background: var(--olive);
+}
+.options input:focus-visible + span {
+  outline: 3px solid #94a37f;
+  outline-offset: 2px;
+}
+#mode:disabled label {
+  cursor: default;
 }
 section {
   border: 1px solid var(--line);
@@ -304,7 +349,7 @@ select {
   color: #83521e;
 }
 #scroll {
-  height: max(280px, calc(100dvh - 535px));
+  height: max(280px, calc(100dvh - 615px));
   overflow-y: auto;
 }
 #empty {
@@ -452,7 +497,7 @@ footer {
     grid-template-columns: 32px 1fr;
   }
   #scroll {
-    height: max(275px, calc(100dvh - 510px));
+    height: max(275px, calc(100dvh - 610px));
   }
   #empty p {
     font-size: 14px;

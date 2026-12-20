@@ -11,8 +11,8 @@
     <meta name="theme-color" content="#faf7f0" />
     <title>Live Translator · Almonds &amp; Olives</title>
     <link rel="icon" href="./favicon.svg" />
-    <link rel="stylesheet" href="./translate/style.css?v=3" />
-    <script type="module" src="./translate/live.js?v=6"></script>
+    <link rel="stylesheet" href="./translate/style.css?v=7" />
+    <script type="module" src="./translate/live.js?v=7"></script>
   </head>
   <body>
     <main>
@@ -23,7 +23,14 @@
         </div>
       </header>
       <h1>Live Translator</h1>
-      <p class="intro">English speech <span aria-hidden="true">→</span> Simplified Chinese and French</p>
+      <fieldset id="mode" aria-label="Human interpretation">
+        <div class="options">
+          <label><input type="radio" name="mode" id="solo" checked /><span>Without a human interpreter</span></label>
+          <label><input type="radio" name="mode" id="interpreted" /><span>With a human interpreter</span></label>
+        </div>
+        <p class="intro" id="standard">English speech → Simplified Chinese and French</p>
+        <p class="intro" id="source-line" hidden>Mandarin → French only · Skips English repeats</p>
+      </fieldset>
       <section class="controls" aria-label="Translation controls">
         <div class="keyline">
           <label for="key">AssemblyAI API key</label>
@@ -78,7 +85,7 @@
       <section class="captions" aria-label="Captions">
         <div class="toolbar">
           <div class="languages">
-            <b>English</b><b lang="zh-Hans">简体中文</b><b lang="fr">Français</b>
+            <b id="en-title">English</b><b id="zh-title" lang="zh-Hans">简体中文</b><b lang="fr">Français</b>
           </div>
           <button id="copy" disabled>Copy</button>
         </div>
