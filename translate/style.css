@@ -139,8 +139,23 @@ footer {
 .options label:has(input:disabled) {
   cursor: default;
 }
-#change-note {
+.translation-options {
+  display: flex;
+  gap: 12px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.translation-options label {
+  display: grid;
+  gap: 5px;
   font-size: 13px;
+  color: var(--muted);
+}
+.translation-options select {
+  background-color: white;
+}
+#style-note {
+  margin-top: 6px;
 }
 #source-line {
   display: flex;
@@ -359,7 +374,7 @@ select {
   color: #83521e;
 }
 #scroll {
-  height: max(280px, calc(100dvh - 615px));
+  height: max(280px, calc(100dvh - 715px));
   overflow-y: auto;
 }
 #empty {
