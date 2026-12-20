@@ -1,6 +1,7 @@
 // Run with Node 22.7+ using node --test frontend/tests/translator.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createPauseDetector } from '../public/translate/pauses.js';
 import {
   createQueue,
   createTurn,
@@ -18,8 +19,8 @@ function clock(t, respond) {
     assert.equal(body.messages[0].role, 'system');
     assert.match(body.messages[0].content, /真耶稣教会.*Véritable Jésus Église/);
     assert.match(body.messages[0].content, /Sabbath.*安息日.*sabbat/);
-    assert.equal(body.messages[1].role, 'user');
-    return respond(JSON.parse(body.messages[1].content), options.signal);
+    assert.equal(body.messages.at(-1).role, 'user');
+    return respond(JSON.parse(body.messages.at(-1).content), options.signal);
   });
   return async (ms) => {
     t.mock.timers.tick(ms);
@@ -325,7 +326,7 @@ test('live direction and output changes preserve queued phrases, retries and pac
   t.mock.method(globalThis, 'fetch', async (_, options) => {
     const { messages } = JSON.parse(options.body);
     const prompt = messages[0].content;
-    const speech = JSON.parse(messages[1].content);
+    const speech = JSON.parse(messages.at(-1).content);
     calls.push({ prompt, speech, time: Date.now() });
     if (calls.length === 1) return new Response(null, { status: 503 });
     if (calls.length === 2) return ok({ fr: 'Bonjour', en: 'Hello' });
@@ -372,5 +373,49 @@ test('live direction and output changes preserve queued phrases, retries and pac
     { fr: 'Au revoir' },
   ]);
   assert.equal(q.busy(), false);
+  q.close();
+});
+
+test('short hand-offs survive room noise, while clicks and brief dips do not split a phrase', () => {
+  for (const rate of [16000, 44100, 48000]) {
+    const pause = createPauseDetector(rate);
+    function feed(count, rms) {
+      return Array.from({ length: count }, () => pause(rms, rate / 20)).filter(Boolean).length;
+    }
+    assert.equal(feed(40, 0.00035), 0);
+    assert.equal(feed(2, 0.06), 0);
+    assert.equal(feed(10, 0.003), 0);
+    assert.equal(feed(20, 0.06), 0);
+    assert.equal(feed(4, 0.003), 0);
+    assert.equal(feed(1, 0.003), 1);
+    assert.equal(feed(8, 0.04), 0);
+    assert.equal(feed(8, 0.002), 0);
+    assert.equal(feed(30, 0.04), 0);
+    assert.equal(feed(5, 0.002), 1);
+  }
+});
+
+test('recent context is bounded, separate from text to translate, and reset on a speaker change', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    const { messages } = JSON.parse(options.body);
+    requests.push(messages);
+    return ok({ fr: 'OK' });
+  });
+  const mode = translationMode('zh', false);
+  const q = createQueue('fake', { mode, changed() {}, failed: assert.fail, idle() {} });
+  for (const text of ['第一句', '第二句', '第三句', '第四句', '第五句', 'Another speaker']) {
+    q.add(text, () => true, text.startsWith('Another') ? translationMode('en', false) : mode);
+    await t.mock.timers.tick(2200);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.equal(requests.length, 6);
+  assert.equal(requests[0].length, 2);
+  assert.match(requests[4][1].content, /第二句 第三句 第四句/);
+  assert.doesNotMatch(requests[4][1].content, /第一句|第五句/);
+  assert.equal(requests[4][1].role, 'user');
+  assert.deepEqual(JSON.parse(requests[4].at(-1).content), { 0: '第五句' });
+  assert.equal(requests[5].length, 2);
   q.close();
 });
