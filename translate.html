@@ -11,8 +11,8 @@
     <meta name="theme-color" content="#faf7f0" />
     <title>Live Translator · Almonds &amp; Olives</title>
     <link rel="icon" href="./favicon.svg" />
-    <link rel="stylesheet" href="./translate/style.css?v=8" />
-    <script type="module" src="./translate/live.js?v=8"></script>
+    <link rel="stylesheet" href="./translate/style.css?v=9" />
+    <script type="module" src="./translate/live.js?v=9"></script>
   </head>
   <body>
     <main>
@@ -34,7 +34,12 @@
             <option value="zh">Mandarin first</option>
             <option value="en">English first</option>
           </select>
-          <span class="intro">→ French only</span>
+          <span aria-hidden="true">→</span>
+          <select id="output" aria-label="Translation languages">
+            <option id="both" value="both">French + English</option>
+            <option value="fr">French only</option>
+          </select>
+          <span id="change-note">Changes apply to the next phrase.</span>
         </div>
       </fieldset>
       <section class="controls" aria-label="Translation controls">
