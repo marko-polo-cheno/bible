@@ -1,7 +1,7 @@
 // Run with Node 22.7+ using node --test frontend/tests/translator.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createQueue, createTurn } from '../public/translate/batches.js';
+import { createQueue, createTurn, mandarinText } from '../public/translate/batches.js';
 
 function clock(t, respond) {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 100000 });
@@ -252,4 +252,46 @@ test('seven-second turns keep translating after six minutes without duplicate ca
   }
   assert.equal(completed, 55);
   assert.equal(q.busy(), false);
+});
+
+test('Mandarin is retained once even with English repeats, stale language labels and mixed turns', () => {
+  const events = [
+    { transcript: '弟兄姐妹，安息日平安！', language_code: 'zh' },
+    { transcript: 'Happy Sabbath!', language_code: 'zh' },
+    { transcript: '欢迎参加SSC。Welcome to SSC.' },
+    { transcript: 'Please turn to John 3:16. 我们一起祷告。', language_code: 'en' },
+    { transcript: 'Let us pray together.' },
+    { transcript: '请翻到约翰福音3章16节。' },
+  ];
+  assert.deepEqual(events.map(mandarinText).filter(Boolean), [
+    '弟兄姐妹，安息日平安！',
+    '欢迎参加SSC。',
+    '我们一起祷告。',
+    '请翻到约翰福音3章16节。',
+  ]);
+});
+
+test('interpreter mode requests and accepts only French without retrying for Chinese', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  const prompts = [];
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    prompts.push(JSON.parse(options.body).messages[0].content);
+    return ok({ fr: 'Bon sabbat !' });
+  });
+  const q = createQueue('fake', { frenchOnly: true, changed() {}, failed: assert.fail, idle() {} });
+  const shown = {};
+  const turn = createTurn(q, 7000, (lang, value) => {
+    shown[lang] = value;
+  });
+  turn.finish('安息日平安');
+  t.mock.timers.tick(150);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(q.busy(), false);
+  assert.deepEqual(shown, { fr: 'Bon sabbat !' });
+  assert.match(prompts.at(-1), /French \(fr\) only/);
+  assert.match(prompts.at(-1), /真耶稣教会.*Véritable Jésus Église/);
+  assert.doesNotMatch(prompts.at(-1), /"zh":/);
+  q.close();
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0], /Mandarin Chinese speech/);
 });

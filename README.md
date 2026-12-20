@@ -19,6 +19,9 @@ A small orchard of tools for studying the Bible — live at [almondsandolives.ca
   Translation uses Gemini 3.8 Flash through AssemblyAI with terminology from the
   True Jesus Church’s [Chinese](https://tjc.org/zh/articles-of-faith/) and
   [French](https://tjc.org/fr/fondements/) statements of faith.
+  Without an interpreter, English captions are translated into both languages.
+  With a human interpreter, the page translates Mandarin into French, skips
+  the English interpretation, and displays and copies only French captions. Overlapping speech can still produce omissions or repeats.
   Each session uses single-user pacing and retries delayed translations.
   Stop ends audio first and lets queued text finish. Cancel discards remaining work.
   The [longer-term plan](docs/ideas/live-translator.md) covers shared rooms.
