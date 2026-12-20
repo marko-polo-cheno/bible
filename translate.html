@@ -4,15 +4,15 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; worker-src 'self'; connect-src https://token.assemblyai.com wss://streaming.assemblyai.com; base-uri 'none'; form-action 'none'; object-src 'none'"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; worker-src 'self'; connect-src https://llm-gateway.assemblyai.com https://token.assemblyai.com wss://streaming.assemblyai.com; base-uri 'none'; form-action 'none'; object-src 'none'"
     />
     <meta name="referrer" content="no-referrer" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#faf7f0" />
     <title>Live Translator · Almonds &amp; Olives</title>
     <link rel="icon" href="./favicon.svg" />
-    <link rel="stylesheet" href="./translate/style.css" />
-    <script type="module" src="./translate/live.js"></script>
+    <link rel="stylesheet" href="./translate/style.css?v=2" />
+    <script type="module" src="./translate/live.js?v=2"></script>
   </head>
   <body>
     <main>
@@ -39,7 +39,8 @@
           <button id="start" disabled><i aria-hidden="true"></i><span>Start</span></button>
         </div>
         <p class="note" id="privacy">
-          Your key goes directly to AssemblyAI and isn’t saved by this page. Streaming uses your credits.
+          This tab keeps your key in memory for the session and sends it only to AssemblyAI.
+          Live captions and translations use your credits.
         </p>
         <div class="mic">
           <div class="input">
@@ -71,6 +72,19 @@
             <option value="15">15s phrases</option>
           </select>
         </div>
+        <div class="sharing">
+          <label for="users">Users on this account</label>
+          <select id="users">
+            <option value="1">Just me</option>
+            <option value="2">2 users</option>
+            <option value="3">3 users</option>
+            <option value="4">4 users</option>
+            <option value="5">5 users</option>
+            <option value="6" selected>6 users</option>
+          </select>
+          <span id="pace"></span>
+        </div>
+        <p id="queue" role="status" hidden></p>
         <p id="error" role="alert" hidden></p>
       </section>
       <section class="captions" aria-label="Captions">
