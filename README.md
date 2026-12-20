@@ -16,9 +16,7 @@ A small orchard of tools for studying the Bible — live at [almondsandolives.ca
   key for each session. The standalone page runs without site analytics and
   uses a temporary token for streaming. The key stays in tab memory during
   the session for text requests directly to AssemblyAI. Test mic stays local.
-  Set the same active user count on each device (default 6). With a shared
-  30-request/minute allowance, each tab batches both translations about every
-  12 seconds for six users. This is local pacing, without cross-device tracking.
+  Each session uses single-user pacing and retries delayed translations.
   Stop ends audio first and lets queued text finish. Cancel discards remaining work.
   The [longer-term plan](docs/ideas/live-translator.md) covers shared rooms.
 

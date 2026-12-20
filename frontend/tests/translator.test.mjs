@@ -1,7 +1,7 @@
 // Run with Node 22.7+ using node --test frontend/tests/translator.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createQueue, spacing } from '../public/translate/batches.js';
+import { createQueue } from '../public/translate/batches.js';
 
 function clock(t, respond) {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 100000 });
@@ -19,11 +19,11 @@ function clock(t, respond) {
 function ok(data) {
   return Response.json({ choices: [{ message: { content: JSON.stringify(data) } }] });
 }
-function queue(users = 6) {
-  return createQueue('fake', users, { changed() {}, idle() {}, failed: assert.fail });
+function queue() {
+  return createQueue('fake', { changed() {}, idle() {}, failed: assert.fail });
 }
 
-test('six independent sessions stay inside 30 requests per rolling minute, preserving all phrases', async (t) => {
+test('single-user pacing keeps up with short phrases within 30 requests per minute', async (t) => {
   const calls = [];
   const tick = clock(t, (texts) => {
     calls.push(Date.now());
@@ -31,25 +31,23 @@ test('six independent sessions stay inside 30 requests per rolling minute, prese
       Object.fromEntries(Object.entries(texts).map(([id, text]) => [id, { zh: text, fr: text }])),
     );
   });
-  const tabs = Array.from({ length: 6 }, () => queue());
+  const q = queue();
   let done = 0;
-  for (let step = 0; step < 1450; step++) {
-    if (step < 1200 && step % 20 === 0) {
-      tabs.forEach((tab, i) => {
-        const text = 'user ' + i + ' phrase ' + step;
-        tab.add(text, (data) => {
-          assert.deepEqual(data, { zh: text, fr: text });
-          done++;
-          return true;
-        });
+  for (let step = 0; step < 650; step++) {
+    if (step < 600 && step % 10 === 0) {
+      const text = 'phrase ' + step;
+      q.add(text, (data) => {
+        assert.deepEqual(data, { zh: text, fr: text });
+        done++;
+        return true;
       });
     }
     await tick(100);
   }
-  assert.equal(done, 360);
+  assert.equal(done, 60);
+  assert.ok(calls[1] - calls[0] <= 2200);
   for (const time of calls)
     assert.ok(calls.filter((at) => time - 60000 < at && at <= time).length <= 30);
-  for (let n = 1; n <= 6; n++) assert.ok(Math.ceil(60000 / spacing(n)) * n <= 30);
 });
 
 test('a 429 keeps the first turn and batches it with new turns after Retry-After', async (t) => {
@@ -82,7 +80,7 @@ test('malformed and partial replies retry only the affected turns', async (t) =>
     if (inputs.length === 2) return Response.json({ choices: [] });
     return ok({ zh: '是', fr: 'Oui' });
   });
-  const q = queue(1);
+  const q = queue();
   q.add('OK', () => true);
   let answer;
   q.add('Yes', (data) => {

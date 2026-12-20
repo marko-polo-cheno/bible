@@ -1,4 +1,4 @@
-import { createQueue, spacing } from './batches.js?v=2';
+import { createQueue } from './batches.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const key = $('key'),
@@ -6,15 +6,6 @@ const key = $('key'),
   test = $('test'),
   scroller = $('scroll');
 const transcript = $('transcript');
-const users = $('users');
-users.onchange = () => {
-  $('pace').textContent =
-    'Translation batches about every ' +
-    Math.round(spacing(Number(users.value)) / 1000) +
-    's during speech';
-};
-users.onchange();
-
 function queueStatus(message) {
   $('queue').hidden = !message;
   $('queue').textContent = message;
@@ -36,7 +27,7 @@ function render(status) {
   document.body.classList.toggle('active', Boolean(active?.started));
   key.disabled = running && !testing;
   key.placeholder = key.disabled ? 'Session key in memory' : 'Enter your AssemblyAI key';
-  $('interval').disabled = users.disabled = running && !testing;
+  $('interval').disabled = running && !testing;
   start.disabled = Boolean((!running || testing) && !key.value.trim());
   start.classList.toggle('stop', running && !testing);
   start.querySelector('span').textContent = stopping
@@ -121,7 +112,7 @@ function finalize(s, row) {
 async function temporaryToken(s) {
   const headers = { Authorization: key.value.trim(), 'Content-Type': 'application/json' };
   key.value = '';
-  s.queue = createQueue(headers.Authorization, Number(users.value), {
+  s.queue = createQueue(headers.Authorization, {
     changed: queueStatus,
     failed(message) {
       if (active !== s) return;

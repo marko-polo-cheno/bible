@@ -262,19 +262,9 @@ select {
   padding: 0 8px;
   font-size: 13px;
 }
-.sharing {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  margin-top: 14px;
-}
-#pace,
 #queue {
   font-size: 13px;
   color: var(--muted);
-}
-#queue {
   margin-top: 10px;
 }
 #error {
