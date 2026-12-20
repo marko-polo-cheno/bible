@@ -139,6 +139,13 @@ footer {
 #mode:disabled label {
   cursor: default;
 }
+#source-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  color: var(--muted);
+}
 section {
   border: 1px solid var(--line);
   background: white;

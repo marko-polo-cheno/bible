@@ -11,8 +11,8 @@
     <meta name="theme-color" content="#faf7f0" />
     <title>Live Translator · Almonds &amp; Olives</title>
     <link rel="icon" href="./favicon.svg" />
-    <link rel="stylesheet" href="./translate/style.css?v=7" />
-    <script type="module" src="./translate/live.js?v=7"></script>
+    <link rel="stylesheet" href="./translate/style.css?v=8" />
+    <script type="module" src="./translate/live.js?v=8"></script>
   </head>
   <body>
     <main>
@@ -29,7 +29,13 @@
           <label><input type="radio" name="mode" id="interpreted" /><span>With a human interpreter</span></label>
         </div>
         <p class="intro" id="standard">English speech → Simplified Chinese and French</p>
-        <p class="intro" id="source-line" hidden>Mandarin → French only · Skips English repeats</p>
+        <div id="source-line" hidden>
+          <select id="source" aria-label="Original speaker’s language">
+            <option value="zh">Mandarin first</option>
+            <option value="en">English first</option>
+          </select>
+          <span class="intro">→ French only</span>
+        </div>
       </fieldset>
       <section class="controls" aria-label="Translation controls">
         <div class="keyline">
