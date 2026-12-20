@@ -1,5 +1,5 @@
 import { createPauseDetector } from './pauses.js?v=10';
-import { createQueue, createTurn, sourceText, translationMode } from './batches.js?v=10';
+import { createQueue, createTurn, sourceText, translationMode } from './batches.js?v=12';
 
 const $ = (id) => document.getElementById(id);
 const key = $('key'),
@@ -17,11 +17,17 @@ let active = null;
 
 function selectedMode() {
   const source = $('interpreted').checked ? $('source').value : null;
-  return translationMode(source, $('output').value === 'both');
+  return translationMode(source, $('output').value === 'both', {
+    model: $('model').value,
+    literal: $('style').value === 'literal',
+  });
 }
 
 function showMode() {
   const mode = selectedMode();
+  $('style-note').textContent = mode.literal
+    ? 'Translates each phrase without earlier captions. Changes apply to the next phrase.'
+    : 'Uses recent phrases to clarify names and Bible terms. Changes apply to the next phrase.';
   $('standard').hidden = Boolean(mode.source);
   $('source-line').hidden = !mode.source;
   $('both').textContent = mode.source === 'zh' ? 'French + English' : 'French + Chinese';
@@ -59,7 +65,7 @@ function render(status) {
   key.disabled = running && !testing;
   key.placeholder = key.disabled ? 'Session key in memory' : 'Enter your AssemblyAI key';
   $('solo').disabled = $('interpreted').disabled = $('interval').disabled = running && !testing;
-  $('source').disabled = $('output').disabled = Boolean(stopping);
+  for (const id of ['source', 'output', 'model', 'style']) $(id).disabled = Boolean(stopping);
   start.disabled = Boolean((!running || testing) && !key.value.trim());
   start.classList.toggle('stop', running && !testing);
   start.querySelector('span').textContent = stopping

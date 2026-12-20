@@ -419,3 +419,40 @@ test('recent context is bounded, separate from text to translate, and reset on a
   assert.equal(requests[5].length, 2);
   q.close();
 });
+
+test('model and style switches isolate queued requests, retries and prior speech', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 100000 });
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    calls.push(JSON.parse(options.body));
+    if (calls.length === 1) return new Response(null, { status: 503 });
+    return ok({ fr: 'Bonjour' });
+  });
+  const q = queue();
+  const gemini = translationMode('zh');
+  const qwen = translationMode('zh', false, { model: 'qwen' });
+  const literal = translationMode('zh', false, { model: 'qwen', literal: true });
+  q.add('祷告', (answer) => Boolean(answer?.fr), gemini);
+  q.add('平安', () => true, qwen);
+  q.add('我说', () => true, literal);
+  q.add('今天', () => true, qwen);
+  for (const ms of [150, 2150, 2150, 2150, 2150]) {
+    t.mock.timers.tick(ms);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.equal(calls.length, 5);
+  assert.deepEqual(calls[0], calls[1]);
+  assert.equal(calls[0].model, 'gemini-3.8-flash');
+  assert.equal(calls[0].reasoning_effort, 'low');
+  for (const body of calls.slice(2)) {
+    assert.equal(body.model, 'qwen3.5-4b-32k-fast');
+    assert.equal(body.messages.length, 2);
+    assert.ok(!('reasoning_effort' in body) && !('response_format' in body));
+    assert.match(body.messages[0].content, /Ten Basic Beliefs/);
+  }
+  assert.match(calls[3].messages[0].content, /literally and independently/);
+  assert.doesNotMatch(calls[3].messages[0].content, /resolve clear homophones/);
+  assert.deepEqual(JSON.parse(calls[3].messages[1].content), { 0: '我说' });
+  assert.equal(q.busy(), false);
+  q.close();
+});

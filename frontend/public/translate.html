@@ -11,8 +11,8 @@
     <meta name="theme-color" content="#faf7f0" />
     <title>Live Translator · Almonds &amp; Olives</title>
     <link rel="icon" href="./favicon.svg" />
-    <link rel="stylesheet" href="./translate/style.css?v=9" />
-    <script type="module" src="./translate/live.js?v=11"></script>
+    <link rel="stylesheet" href="./translate/style.css?v=12" />
+    <script type="module" src="./translate/live.js?v=12"></script>
   </head>
   <body>
     <main>
@@ -39,8 +39,22 @@
             <option id="both" value="both">French + English</option>
             <option value="fr">French only</option>
           </select>
-          <span id="change-note">Changes apply to the next phrase.</span>
         </div>
+        <div class="translation-options">
+          <label>Translation model
+            <select id="model">
+              <option value="gemini">Gemini 3.8 Flash</option>
+              <option value="qwen">Qwen 3.5 4B Fast</option>
+            </select>
+          </label>
+          <label>Translation style
+            <select id="style" aria-describedby="style-note">
+              <option value="context">Use context</option>
+              <option value="literal">Literal</option>
+            </select>
+          </label>
+        </div>
+        <p class="note" id="style-note">Uses recent phrases to clarify names and Bible terms.</p>
       </fieldset>
       <section class="controls" aria-label="Translation controls">
         <div class="keyline">
