@@ -1,5 +1,5 @@
 import { createPauseDetector } from './pauses.js?v=10';
-import { createQueue, createTurn, sourceText, translationMode } from './batches.js?v=13';
+import { createQueue, createTurn, sourceText, translationMode } from './batches.js?v=14';
 
 const $ = (id) => document.getElementById(id);
 const key = $('key'),
@@ -18,7 +18,6 @@ let active = null;
 function selectedMode() {
   const source = $('group').checked ? 'group' : $('interpreted').checked ? $('source').value : null;
   return translationMode(source, $('output').value === 'both', {
-    model: $('model').value,
     literal: $('style').value === 'literal',
   });
 }
@@ -29,7 +28,10 @@ function showMode() {
     ? 'Translates each phrase without earlier captions. Changes apply to the next phrase.'
     : 'Uses recent phrases to clarify names and Bible terms. Changes apply to the next phrase.';
   $('standard').hidden = Boolean(mode.source);
-  $('source-line').hidden = !$('interpreted').checked;
+  const interpreted = $('interpreted').checked;
+  $('source-line').hidden = !interpreted;
+  $('interval').hidden = interpreted;
+  $('fixed-interval').hidden = !interpreted;
   $('group-info').hidden = mode.source !== 'group';
   $('both').textContent = mode.source === 'zh' ? 'French + English' : 'French + Chinese';
   if (active && !active.test && !active.stopping) active.mode = mode;
@@ -67,7 +69,7 @@ function render(status) {
   key.placeholder = key.disabled ? 'Session key in memory' : 'Enter your AssemblyAI key';
   for (const id of ['solo', 'interpreted', 'group', 'interval'])
     $(id).disabled = running && !testing;
-  for (const id of ['source', 'output', 'model', 'style']) $(id).disabled = Boolean(stopping);
+  for (const id of ['source', 'output', 'style']) $(id).disabled = Boolean(stopping);
   start.disabled = Boolean((!running || testing) && !key.value.trim());
   start.classList.toggle('stop', running && !testing);
   start.querySelector('span').textContent = stopping
@@ -399,7 +401,7 @@ async function begin(testing) {
     mode: selectedMode(),
     abort: new AbortController(),
     frames: 0,
-    interval: Number($('interval').value) * 1000,
+    interval: $('interpreted').checked ? 15000 : Number($('interval').value) * 1000,
   });
   render('Connecting');
   try {

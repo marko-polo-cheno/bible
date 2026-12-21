@@ -12,7 +12,7 @@
     <title>Live Translator · Almonds &amp; Olives</title>
     <link rel="icon" href="./favicon.svg" />
     <link rel="stylesheet" href="./translate/style.css?v=13" />
-    <script type="module" src="./translate/live.js?v=13"></script>
+    <script type="module" src="./translate/live.js?v=14"></script>
   </head>
   <body>
     <main>
@@ -43,20 +43,14 @@
           </select>
         </div>
         <div class="translation-options">
-          <label>Translation model
-            <select id="model">
-              <option value="gemini">Gemini 3.8 Flash</option>
-              <option value="qwen">Qwen 3.5 4B Fast</option>
-            </select>
-          </label>
-          <label>Translation style
+          <label>Translation style · Gemini 3.8 Flash
             <select id="style" aria-describedby="style-note">
+              <option value="literal" selected>Literal</option>
               <option value="context">Use context</option>
-              <option value="literal">Literal</option>
             </select>
           </label>
         </div>
-        <p class="note" id="style-note">Uses recent phrases to clarify names and Bible terms.</p>
+        <p class="note" id="style-note">Translates each phrase without earlier captions.</p>
       </fieldset>
       <section class="controls" aria-label="Translation controls">
         <div class="keyline">
@@ -101,10 +95,11 @@
           >
           <select id="interval" aria-label="Maximum phrase duration">
             <option value="5">5s phrases</option>
-            <option value="7" selected>7s phrases</option>
+            <option value="7">7s phrases</option>
             <option value="10">10s phrases</option>
-            <option value="15">15s phrases</option>
+            <option value="15" selected>15s phrases</option>
           </select>
+          <span id="fixed-interval" hidden>15s max</span>
         </div>
         <p id="queue" role="status" hidden></p>
         <p id="error" role="alert" hidden></p>
