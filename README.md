@@ -26,10 +26,10 @@ A small orchard of tools for studying the Bible — live at [almondsandolives.ca
   The original caption appears as the speaker talks. Translations appear below
   in French and the other speaker’s language by default. Choosing French only
   keeps the original caption. Both controls apply to the next phrase.
-  Choose Gemini 3.8 Flash (default) or Qwen 3.5 4B Fast for translation.
-  Use context includes up to three recent phrases. Literal omits this history
-  and asks the model to flag unclear words. Both styles keep the TJC glossary.
-  Model and style changes apply to the next phrase and leave speech recognition unchanged.
+  The phrase limit defaults to 15 seconds and is fixed at 15 seconds with a human
+  interpreter. Pauses can end a phrase sooner. Literal is the default style and
+  asks Gemini to flag unclear words. Use context adds up to three recent phrases.
+  Both styles keep the TJC glossary. Style changes apply to the next phrase.
   Earlier captions retain their languages. The app skips the interpreter’s
   repeat, though overlapping speech can still cause omissions or repeats.
   Each session uses single-user pacing and retries delayed translations.

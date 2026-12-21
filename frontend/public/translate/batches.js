@@ -42,7 +42,7 @@ reign as king | 作王 | régner
 Joash | 约阿施、约阿斯 | Joas
 Solomon | 所罗门 | Salomon`;
 
-export function translationMode(source = null, both = false, { model, literal = false } = {}) {
+export function translationMode(source = null, both = false, { literal = true } = {}) {
   const targets =
     source === 'group'
       ? ['en', 'fr']
@@ -51,7 +51,7 @@ export function translationMode(source = null, both = false, { model, literal = 
         : both
           ? ['fr', source === 'zh' ? 'en' : 'zh']
           : ['fr'];
-  return { source, targets, model: model === 'qwen' ? 'qwen' : 'gemini', literal };
+  return { source, targets, literal };
 }
 
 function instructions({ source, targets, literal }) {
@@ -125,13 +125,9 @@ async function translate(key, batch, signal, prompt) {
     signal,
     headers: { Authorization: key, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      ...(batch[0].mode.model === 'qwen'
-        ? { model: 'qwen3.5-4b-32k-fast' }
-        : {
-            model: 'gemini-3.8-flash',
-            reasoning_effort: 'low',
-            response_format: { type: 'json_object' },
-          }),
+      model: 'gemini-3.8-flash',
+      reasoning_effort: 'low',
+      response_format: { type: 'json_object' },
       temperature: 0,
       max_tokens: Math.min(1350, 250 + JSON.stringify(speech).length),
       messages: [
@@ -309,12 +305,7 @@ export function createQueue(key, { changed, failed, idle, mode = translationMode
     mode,
     add(text, update, turnMode = mode) {
       if (!key) return;
-      if (
-        turnMode.literal ||
-        lastMode?.source !== turnMode.source ||
-        lastMode?.model !== turnMode.model
-      )
-        recent.length = 0;
+      if (turnMode.literal || lastMode?.source !== turnMode.source) recent.length = 0;
       lastMode = turnMode;
       pending.push({
         text,

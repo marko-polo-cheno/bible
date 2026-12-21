@@ -403,10 +403,14 @@ test('recent context is bounded, separate from text to translate, and reset on a
     requests.push(messages);
     return ok({ fr: 'OK' });
   });
-  const mode = translationMode('zh', false);
+  const mode = translationMode('zh', false, { literal: false });
   const q = createQueue('fake', { mode, changed() {}, failed: assert.fail, idle() {} });
   for (const text of ['第一句', '第二句', '第三句', '第四句', '第五句', 'Another speaker']) {
-    q.add(text, () => true, text.startsWith('Another') ? translationMode('en', false) : mode);
+    q.add(
+      text,
+      () => true,
+      text.startsWith('Another') ? translationMode('en', false, { literal: false }) : mode,
+    );
     await t.mock.timers.tick(2200);
     await new Promise((resolve) => setImmediate(resolve));
   }
@@ -420,7 +424,7 @@ test('recent context is bounded, separate from text to translate, and reset on a
   q.close();
 });
 
-test('model and style switches isolate queued requests, retries and prior speech', async (t) => {
+test('Gemini defaults to Literal and isolates retries and context when switching styles', async (t) => {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 100000 });
   const calls = [];
   t.mock.method(globalThis, 'fetch', async (_, options) => {
@@ -429,13 +433,14 @@ test('model and style switches isolate queued requests, retries and prior speech
     return ok({ fr: 'Bonjour' });
   });
   const q = queue();
-  const gemini = translationMode('zh');
-  const qwen = translationMode('zh', false, { model: 'qwen' });
-  const literal = translationMode('zh', false, { model: 'qwen', literal: true });
-  q.add('祷告', (answer) => Boolean(answer?.fr), gemini);
-  q.add('平安', () => true, qwen);
+  const literal = translationMode('zh');
+  const context = translationMode('zh', false, { literal: false });
+  for (const source of [null, 'en', 'zh', 'group'])
+    assert.equal(translationMode(source).literal, true);
+  q.add('祷告', (answer) => Boolean(answer?.fr), literal);
+  q.add('平安', () => true, context);
   q.add('我说', () => true, literal);
-  q.add('今天', () => true, qwen);
+  q.add('今天', () => true, context);
   for (const ms of [150, 2150, 2150, 2150, 2150]) {
     t.mock.timers.tick(ms);
     await new Promise((resolve) => setImmediate(resolve));
@@ -444,10 +449,11 @@ test('model and style switches isolate queued requests, retries and prior speech
   assert.deepEqual(calls[0], calls[1]);
   assert.equal(calls[0].model, 'gemini-3.8-flash');
   assert.equal(calls[0].reasoning_effort, 'low');
-  for (const body of calls.slice(2)) {
-    assert.equal(body.model, 'qwen3.5-4b-32k-fast');
+  assert.match(calls[2].messages[0].content, /resolve clear homophones/);
+  for (const body of calls) {
+    assert.equal(body.model, 'gemini-3.8-flash');
     assert.equal(body.messages.length, 2);
-    assert.ok(!('reasoning_effort' in body) && !('response_format' in body));
+    assert.equal(body.response_format.type, 'json_object');
     assert.match(body.messages[0].content, /Ten Basic Beliefs/);
   }
   assert.match(calls[3].messages[0].content, /literally and independently/);
