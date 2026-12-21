@@ -27,9 +27,10 @@ A small orchard of tools for studying the Bible — live at [almondsandolives.ca
   in French and the other speaker’s language by default. Choosing French only
   keeps the original caption. Both controls apply to the next phrase.
   The phrase limit defaults to 15 seconds and is fixed at 15 seconds with a human
-  interpreter. Pauses can end a phrase sooner. Literal is the default style and
-  asks Gemini to flag unclear words. Use context adds up to three recent phrases.
-  Both styles keep the TJC glossary. Style changes apply to the next phrase.
+  interpreter. Pauses can end a phrase sooner. Sensitive starts off and can be
+  enabled for quiet microphones. All modes use literal translation with the TJC
+  glossary. Gemini is asked to flag unclear words and translate each phrase
+  independently, without adding previous captions as context.
   Earlier captions retain their languages. The app skips the interpreter’s
   repeat, though overlapping speech can still cause omissions or repeats.
   Each session uses single-user pacing and retries delayed translations.

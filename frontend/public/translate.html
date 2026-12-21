@@ -11,8 +11,8 @@
     <meta name="theme-color" content="#faf7f0" />
     <title>Live Translator · Almonds &amp; Olives</title>
     <link rel="icon" href="./favicon.svg" />
-    <link rel="stylesheet" href="./translate/style.css?v=13" />
-    <script type="module" src="./translate/live.js?v=14"></script>
+    <link rel="stylesheet" href="./translate/style.css?v=15" />
+    <script type="module" src="./translate/live.js?v=15"></script>
   </head>
   <body>
     <main>
@@ -42,15 +42,6 @@
             <option value="fr">French only</option>
           </select>
         </div>
-        <div class="translation-options">
-          <label>Translation style · Gemini 3.8 Flash
-            <select id="style" aria-describedby="style-note">
-              <option value="literal" selected>Literal</option>
-              <option value="context">Use context</option>
-            </select>
-          </label>
-        </div>
-        <p class="note" id="style-note">Translates each phrase without earlier captions.</p>
       </fieldset>
       <section class="controls" aria-label="Translation controls">
         <div class="keyline">
@@ -91,7 +82,7 @@
             <meter id="level" min="0" max="60" value="0" aria-label="Microphone level"></meter>
           </div>
           <label class="boost"
-            ><input id="sensitive" type="checkbox" role="switch" checked /> Sensitive</label
+            ><input id="sensitive" type="checkbox" role="switch" /> Sensitive</label
           >
           <select id="interval" aria-label="Maximum phrase duration">
             <option value="5">5s phrases</option>

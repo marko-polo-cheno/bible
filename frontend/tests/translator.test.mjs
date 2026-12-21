@@ -395,37 +395,34 @@ test('short hand-offs survive room noise, while clicks and brief dips do not spl
   }
 });
 
-test('recent context is bounded, separate from text to translate, and reset on a speaker change', async (t) => {
+test('every mode translates literally without sending previous captions', async (t) => {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
-  const requests = [];
+  const calls = [];
   t.mock.method(globalThis, 'fetch', async (_, options) => {
-    const { messages } = JSON.parse(options.body);
-    requests.push(messages);
-    return ok({ fr: 'OK' });
+    calls.push(JSON.parse(options.body));
+    return ok({ fr: 'Bonjour' });
   });
-  const mode = translationMode('zh', false, { literal: false });
-  const q = createQueue('fake', { mode, changed() {}, failed: assert.fail, idle() {} });
-  for (const text of ['第一句', '第二句', '第三句', '第四句', '第五句', 'Another speaker']) {
-    q.add(
-      text,
-      () => true,
-      text.startsWith('Another') ? translationMode('en', false, { literal: false }) : mode,
-    );
-    await t.mock.timers.tick(2200);
-    await new Promise((resolve) => setImmediate(resolve));
+  const q = queue();
+  for (const source of [null, 'en', 'zh', 'group']) {
+    const mode = translationMode(source);
+    for (const text of ['First phrase', 'Next phrase']) {
+      q.add(text, () => true, mode);
+      t.mock.timers.tick(2200);
+      await new Promise((resolve) => setImmediate(resolve));
+      const { model, messages } = calls.at(-1);
+      assert.equal(model, 'gemini-3.8-flash');
+      assert.equal(messages.length, 2);
+      assert.match(messages[0].content, /literally and independently/);
+      assert.match(messages[0].content, /Ten Basic Beliefs/);
+      assert.deepEqual(JSON.parse(messages[1].content), { 0: text });
+    }
   }
-  assert.equal(requests.length, 6);
-  assert.equal(requests[0].length, 2);
-  assert.match(requests[4][1].content, /第二句 第三句 第四句/);
-  assert.doesNotMatch(requests[4][1].content, /第一句|第五句/);
-  assert.equal(requests[4][1].role, 'user');
-  assert.deepEqual(JSON.parse(requests[4].at(-1).content), { 0: '第五句' });
-  assert.equal(requests[5].length, 2);
+  assert.equal(calls.length, 8);
   q.close();
 });
 
-test('Gemini defaults to Literal and isolates retries and context when switching styles', async (t) => {
-  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 100000 });
+test('a retry preserves the exact literal translation request', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
   const calls = [];
   t.mock.method(globalThis, 'fetch', async (_, options) => {
     calls.push(JSON.parse(options.body));
@@ -433,32 +430,14 @@ test('Gemini defaults to Literal and isolates retries and context when switching
     return ok({ fr: 'Bonjour' });
   });
   const q = queue();
-  const literal = translationMode('zh');
-  const context = translationMode('zh', false, { literal: false });
-  for (const source of [null, 'en', 'zh', 'group'])
-    assert.equal(translationMode(source).literal, true);
-  q.add('祷告', (answer) => Boolean(answer?.fr), literal);
-  q.add('平安', () => true, context);
-  q.add('我说', () => true, literal);
-  q.add('今天', () => true, context);
-  for (const ms of [150, 2150, 2150, 2150, 2150]) {
+  q.add('平安', (answer) => Boolean(answer?.fr), translationMode('zh'));
+  for (const ms of [150, 2150]) {
     t.mock.timers.tick(ms);
     await new Promise((resolve) => setImmediate(resolve));
   }
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 2);
   assert.deepEqual(calls[0], calls[1]);
-  assert.equal(calls[0].model, 'gemini-3.8-flash');
-  assert.equal(calls[0].reasoning_effort, 'low');
-  assert.match(calls[2].messages[0].content, /resolve clear homophones/);
-  for (const body of calls) {
-    assert.equal(body.model, 'gemini-3.8-flash');
-    assert.equal(body.messages.length, 2);
-    assert.equal(body.response_format.type, 'json_object');
-    assert.match(body.messages[0].content, /Ten Basic Beliefs/);
-  }
-  assert.match(calls[3].messages[0].content, /literally and independently/);
-  assert.doesNotMatch(calls[3].messages[0].content, /resolve clear homophones/);
-  assert.deepEqual(JSON.parse(calls[3].messages[1].content), { 0: '我说' });
+  assert.match(calls[0].messages[0].content, /literally and independently/);
   assert.equal(q.busy(), false);
   q.close();
 });
